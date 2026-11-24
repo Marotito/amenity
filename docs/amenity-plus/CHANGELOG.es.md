@@ -2,6 +2,20 @@
 
 Versiones de prueba `2.0.1-devN` de la rama `amenity-plus`. Las que pasaron por el aparato están marcadas con ✔.
 
+## dev26 (24 nov 2026) · recetas por estilo, R1–R3 y sonidos
+- **Cada estilo con una referencia:** Venetian Snares, US3, The Prodigy, Gorillaz y High Tone. Progresiones nuevas
+  CANTALOUPE (JAZZ), CLINT y PUENTE (HIP HOP) y ORIENTE (DUB); salen DESCENT, ROCK, MIXO e I-IV. Un slot guardado
+  con una de esas carga la nueva del mismo lugar.
+- **Centros:** JAZZ 116, ACID 140, HIP HOP 88. La velocidad de las pistas es la más cercana al centro (antes
+  favorecía la normal), con margen para no saltar.
+- **Acordes con color y sin roces:** voicings sin tónica (m11, 9, 13) en JAZZ y HIP HOP, y en el pad de DUB;
+  ninguna parte forma un semitono con otra (la armonía cede a la melodía, el walking toma la otra dirección); la
+  armonía baja 3 dB bajo la melodía y comp más ralo cuando la melodía está ocupada. Medido con la forma: roces
+  15 % → 2 % en BREAKCORE, 9,5 % → 4,3 % en JAZZ, 6 % → 3 % en HIP HOP.
+- **Sonidos AUTO:** BREAKCORE con SUB (REESE en el DROP); JAZZ con PIANO 2 y trompeta (BRASS); ACID con cuerdas
+  STRING 5 y booms de SUB en el BREAKDOWN; HIP HOP con melódica (REED). Acento del acid 40 %, acorde de JAZZ
+  arpegiado 20 ms, swing de HIP HOP 60.
+
 ## dev25 ✔ (estable, 19 nov 2026)
 - **Test de CPU honesto:** las 8 voces con SYN PAD 1 y el brillo arriba, con los 6 operadores sonando (el test
   anterior era ~1,5 veces más liviano que el peor caso real).

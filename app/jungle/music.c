@@ -121,16 +121,22 @@ static float knob_mul(unsigned v) { return fm_exp2f(((float)v - 64.0f) * (1.0f /
 enum { Q_MIN, Q_MAJ, Q_DOM, Q_MAJ7, Q_HDIM, Q_DIM };
 static const int8_t QUAL[6][4] = { {0,3,7,10}, {0,4,7,12}, {0,4,7,10}, {0,4,7,11}, {0,3,6,10}, {0,3,6,9} };
 /* the scales, over the chord's root (bit n: n semitones up) */
-enum { S_AEO, S_DOR, S_PHR, S_PHRDOM, S_HARM, S_MEL, S_MIX, S_ION, S_LYD, S_LOC, S_MPENT, S_BLUES };
+enum { S_AEO, S_DOR, S_PHR, S_PHRDOM, S_HARM, S_MEL, S_MIX, S_ION, S_LYD, S_LOC, S_MPENT, S_BLUES, S_LYDDOM, S_LYD2 };
 #define B(n) (1u << (n))
-static const uint16_t SCALE[12] = {
+static const uint16_t SCALE[14] = {
     B(0)|B(2)|B(3)|B(5)|B(7)|B(8)|B(10),  B(0)|B(2)|B(3)|B(5)|B(7)|B(9)|B(10), B(0)|B(1)|B(3)|B(5)|B(7)|B(8)|B(10),
     B(0)|B(1)|B(4)|B(5)|B(7)|B(8)|B(10),  B(0)|B(2)|B(3)|B(5)|B(7)|B(8)|B(11), B(0)|B(2)|B(3)|B(5)|B(7)|B(9)|B(11),
     B(0)|B(2)|B(4)|B(5)|B(7)|B(9)|B(10),  B(0)|B(2)|B(4)|B(5)|B(7)|B(9)|B(11), B(0)|B(2)|B(4)|B(6)|B(7)|B(9)|B(11),
     B(0)|B(1)|B(3)|B(5)|B(6)|B(8)|B(10),  B(0)|B(3)|B(5)|B(7)|B(10),           B(0)|B(3)|B(5)|B(6)|B(7)|B(10),
+    B(0)|B(2)|B(4)|B(6)|B(7)|B(9)|B(10),  B(0)|B(3)|B(4)|B(6)|B(7)|B(9)|B(11),  /* R1: lydian dominant (Hancock's
+                                                                                  * bVI7), lydian #2 (bII in a hijaz) */
 };
-struct chord { int8_t root; uint8_t q, sc, beats; const char *nm; };
+/* bass: R1, the bass's note over the chord's root (0: the root; CLINT's bII64: its fifth) */
+struct chord { int8_t root; uint8_t q, sc, beats; const char *nm; int8_t bass; };
 struct prog { const char *name; uint8_t n; struct chord c[8]; };
+/* R1/R2 (Marote, 24 nov): colour 0 the triads as written, 1 the pad's voicing with a colour tone (a 9th, a dominant's
+ * 13th), 2 the rhythm layer's too; the bass's sound in the hot part (a DROP, or the energy up: MAUTO the same) and
+ * in a BREAKDOWN (its line and its sound: MAUTO the section's own) */
 struct style {
     const char *name; float centre;
     struct prog p[4];
@@ -138,6 +144,7 @@ struct style {
     uint8_t bass_sound;
     uint16_t harm_md;                        /* AUTO's rhythm figures (MD_ bits) */
     uint8_t pad_pct, harm_sound, stabs_after_build;
+    uint8_t colour, bass_hot, bd_mode, bd_sound;
 };
 enum { MD_A, MD_B, MD_C, MD_D, MD_JCOMP, MD_JHEM, MD_JPUSH, MD_STABS, MD_COUNT };
 #define M_SKANK (B(MD_A) | B(MD_B) | B(MD_C) | B(MD_D))
@@ -151,34 +158,46 @@ static const struct style STYLE[MSTYLES] = {
         { "ANDALUZ", 4, { {0,Q_MIN,S_AEO,4,"i"}, {10,Q_MAJ,S_MIX,4,"VII"}, {8,Q_MAJ,S_LYD,4,"VI"}, {7,Q_DOM,S_PHRDOM,4,"V"} } },
         { "BAROQUE", 8, { {0,Q_MIN,S_AEO,2,"i"}, {5,Q_MIN,S_DOR,2,"iv"}, {10,Q_DOM,S_MIX,2,"VII"}, {3,Q_MAJ7,S_ION,2,"III"},
                           {8,Q_MAJ7,S_LYD,2,"VI"}, {2,Q_HDIM,S_LOC,2,"ii0"}, {7,Q_DOM,S_PHRDOM,2,"V"}, {0,Q_MIN,S_HARM,2,"i"} } } },
-      /* KICK LONG RAGGA ACID WALK 1DROP RIFF */
-      { 15, 40, 30, 15, 0, 0, 0 }, MTIMBRE_REESE, B(MD_A) | B(MD_D) | M_JAZZ, 70, MHSOUND_HARPSI, 1 },
-    { "JAZZ", 100.0f, {
+      /* KICK LONG RAGGA ACID WALK 1DROP RIFF; R1: the sub under the break, the reese in the hot part; long lines at
+       * half the speed (Roni Size, The Mix, Apr 1995) */
+      { 15, 50, 30, 5, 0, 0, 0 }, MTIMBRE_SUB, B(MD_A) | B(MD_D) | M_JAZZ, 70, MHSOUND_HARPSI, 1,
+      0, MTIMBRE_REESE, MAUTO, MAUTO },
+    /* R1: US3's (Cantaloop, 116-118 BPM: a hip hop on Hancock's Cantaloupe Island, Fm 4 bars, Db7 4, Dm 4, Fm 4, a
+     * trumpet); DESCENT left (BREAKCORE's ANDALUZ with sevenths); the bass walks less, riffs more */
+    { "JAZZ", 116.0f, {
         { "DORIAN", 2, { {0,Q_MIN,S_DOR,16,"i7"}, {5,Q_DOM,S_MIX,16,"IV7"} } },
         { "II-V-I", 3, { {2,Q_HDIM,S_LOC,4,"ii0"}, {7,Q_DOM,S_PHRDOM,4,"V7"}, {0,Q_MIN,S_MEL,8,"i7"} } },
-        { "DESCENT", 4, { {0,Q_MIN,S_DOR,4,"i7"}, {10,Q_DOM,S_MIX,4,"VII7"}, {8,Q_MAJ7,S_LYD,4,"VImaj"}, {7,Q_DOM,S_PHRDOM,4,"V7"} } },
+        { "CANTALOUPE", 4, { {0,Q_MIN,S_DOR,16,"i7"}, {8,Q_DOM,S_LYDDOM,16,"bVI7"}, {9,Q_MIN,S_DOR,16,"vi7"}, {0,Q_MIN,S_DOR,16,"i7"} } },
         { "BLUES 12", 7, { {0,Q_MIN,S_DOR,16,"i7"}, {5,Q_MIN,S_DOR,8,"iv7"}, {0,Q_MIN,S_DOR,8,"i7"}, {8,Q_DOM,S_LYD,4,"VI7"},
                            {7,Q_DOM,S_PHRDOM,4,"V7"}, {0,Q_MIN,S_DOR,4,"i7"}, {7,Q_DOM,S_PHRDOM,4,"V7"} } } },
-      { 0, 20, 0, 0, 80, 0, 0 }, MTIMBRE_UPRIGHT, M_JAZZ, 20, MHSOUND_EPIANO, 0 },
-    { "ACID", 135.0f, {
+      { 0, 15, 0, 0, 60, 0, 25 }, MTIMBRE_UPRIGHT, M_JAZZ, 20, MHSOUND_BANK + 1, 0,   /* PIANO 2: Hancock's acoustic (its decay) */
+      2, MAUTO, MAUTO, MAUTO },
+    /* R1: The Prodigy's (Out of Space: 148 BPM, D flat minor, eight bars of strings, booms of an 808 for its bass) */
+    { "ACID", 140.0f, {
         { "ONE CHORD", 2, { {0,Q_MIN,S_PHR,12,"i"}, {1,Q_MAJ,S_LYD,4,"bII"} } },
         { "RAVE", 4, { {0,Q_MIN,S_AEO,4,"i"}, {10,Q_MAJ,S_MIX,4,"VII"}, {8,Q_MAJ,S_LYD,4,"VI"}, {10,Q_MAJ,S_MIX,4,"VII"} } },
         { "PHRYGIAN", 4, { {0,Q_MIN,S_PHR,4,"i"}, {1,Q_MAJ,S_LYD,4,"bII"}, {0,Q_MIN,S_PHR,4,"i"}, {10,Q_MAJ,S_MIX,4,"VII"} } },
         { "RISE", 4, { {0,Q_MIN,S_AEO,4,"i"}, {8,Q_MAJ,S_LYD,4,"VI"}, {10,Q_MAJ,S_MIX,4,"VII"}, {0,Q_MIN,S_AEO,4,"i"} } } },
-      { 20, 0, 0, 80, 0, 0, 0 }, MTIMBRE_ACID, B(MD_STABS) | B(MD_D), 10, MHSOUND_SAW, 1 },
-    { "HIP HOP", 125.0f, {
+      { 20, 0, 0, 80, 0, 0, 0 }, MTIMBRE_ACID, B(MD_STABS) | B(MD_D), 10, MHSOUND_SAW, 1,
+      0, MAUTO, MBASS_KICK, MTIMBRE_SUB },
+    /* R1: Gorillaz's (Clint Eastwood, 84 BPM: i - bII64 phrygian, the bII's fifth in the bass; its bridge i III IV III,
+     * dorian; a melodica); ROCK left (ACID's RAVE), MIXO for the bridge */
+    { "HIP HOP", 88.0f, {
         { "TWO", 2, { {0,Q_MIN,S_DOR,4,"i7"}, {5,Q_MIN,S_DOR,4,"iv7"} } },
-        { "ROCK", 4, { {0,Q_MIN,S_AEO,4,"i"}, {10,Q_MAJ,S_MIX,4,"VII"}, {8,Q_MAJ,S_LYD,4,"VI"}, {10,Q_MAJ,S_MIX,4,"VII"} } },
-        { "MIXO", 4, { {0,Q_MAJ,S_MIX,4,"I"}, {10,Q_MAJ,S_ION,4,"bVII"}, {5,Q_MAJ,S_LYD,4,"IV"}, {0,Q_MAJ,S_MIX,4,"I"} } },
+        { "CLINT", 2, { {0,Q_MIN,S_PHR,8,"i"}, {1,Q_MAJ,S_LYD,8,"bII",7} } },
+        { "PUENTE", 4, { {0,Q_MIN,S_DOR,4,"i"}, {3,Q_MAJ,S_LYD,4,"III"}, {5,Q_MAJ,S_MIX,4,"IV"}, {3,Q_MAJ,S_LYD,4,"III"} } },
         { "BLUES 8", 7, { {0,Q_MIN,S_BLUES,8,"i7"}, {5,Q_MIN,S_DOR,4,"iv7"}, {0,Q_MIN,S_BLUES,4,"i7"}, {7,Q_DOM,S_PHRDOM,4,"V7"},
                           {5,Q_MIN,S_DOR,4,"iv7"}, {0,Q_MIN,S_BLUES,4,"i7"}, {7,Q_DOM,S_PHRDOM,4,"V7"} } } },
-      { 0, 20, 20, 0, 0, 0, 60 }, MTIMBRE_SUB, B(MD_A) | B(MD_B) | B(MD_JCOMP), 40, MHSOUND_BANK + 7, 0 },   /* PIANO 8 (F6d) */
+      { 0, 20, 20, 0, 0, 0, 60 }, MTIMBRE_SUB, B(MD_A) | B(MD_B) | B(MD_JCOMP), 40, MHSOUND_BANK + 7, 0,   /* PIANO 8 (F6d) */
+      2, MAUTO, MAUTO, MAUTO },
+    /* R1: High Tone's (dub of the seventies, hip hop, jungle, the east's colours): I-IV left for ORIENTE, a hijaz */
     { "DUB", 85.0f, {
         { "ONE CHORD", 1, { {0,Q_MIN,S_AEO,16,"i"} } },
         { "I-VII", 2, { {0,Q_MIN,S_AEO,8,"i"}, {10,Q_MAJ,S_MIX,8,"VII"} } },
-        { "I-IV", 2, { {0,Q_MIN,S_DOR,8,"i"}, {5,Q_MIN,S_DOR,8,"iv"} } },
+        { "ORIENTE", 2, { {0,Q_MAJ,S_PHRDOM,12,"I"}, {1,Q_MAJ,S_LYD2,4,"bII"} } },
         { "ROOTS", 4, { {0,Q_MAJ,S_ION,4,"I"}, {5,Q_MAJ,S_LYD,4,"IV"}, {7,Q_DOM,S_MIX,4,"V"}, {5,Q_MAJ,S_LYD,4,"IV"} } } },
-      { 0, 15, 25, 0, 0, 60, 0 }, MTIMBRE_DUB, B(MD_A) | B(MD_B) | B(MD_C), 15, MHSOUND_GUITAR, 0 },
+      { 0, 15, 25, 0, 0, 60, 0 }, MTIMBRE_DUB, B(MD_A) | B(MD_B) | B(MD_C), 15, MHSOUND_GUITAR, 0,
+      1, MAUTO, MAUTO, MAUTO },
 };
 const char *music_style_name(unsigned s) { return s < MSTYLES ? STYLE[s].name : "BASE"; }
 const char *music_prog_name(unsigned s, unsigned p) { return s < MSTYLES && p < 4u ? STYLE[s].p[p].name : "AUTO"; }
@@ -228,9 +247,9 @@ static const uint8_t STYLE_FILL[MSTYLES] = { 7, 0, 1, 4, 3 };
  * and its accents: a bar of 16ths, the loudness of a note on each (the downbeats, the backbeat, the ghosts). */
 static const struct { uint8_t swing, human; float strum_ms; float acc[16]; } GROOVE[MSTYLES] = {
     { 50, 30, 2.0f, { 1.10f, .62f, .80f, .62f, 1.00f, .62f, .80f, .62f, 1.05f, .62f, .80f, .62f, 1.00f, .62f, .82f, .70f } },
-    { 64, 70, 9.0f, { .90f, .55f, .95f, .55f, 1.10f, .55f, .95f, .55f, .90f, .55f, .95f, .55f, 1.10f, .55f, 1.0f, .60f } },
+    { 64, 70, 20.0f, { .90f, .55f, .95f, .55f, 1.10f, .55f, .95f, .55f, .90f, .55f, .95f, .55f, 1.10f, .55f, 1.0f, .60f } },   /* R1: an EP's chord rolled 10-60 ms (VNL-1) */
     { 54, 25, 0.0f, { 1.10f, .72f, .90f, .72f, 1.00f, .72f, .90f, .72f, 1.05f, .72f, .90f, .72f, 1.00f, .72f, .92f, .78f } },
-    { 58, 60, 5.0f, { 1.10f, .50f, .72f, .55f, 1.05f, .50f, .78f, .55f, 1.00f, .50f, .72f, .60f, 1.05f, .50f, .85f, .62f } },
+    { 60, 60, 5.0f, { 1.10f, .50f, .72f, .55f, 1.05f, .50f, .78f, .55f, 1.00f, .50f, .72f, .60f, 1.05f, .50f, .85f, .62f } },   /* R1: an MPC's ~61 */
     { 56, 50, 4.0f, { .85f, .55f, .72f, .55f, 1.10f, .55f, .78f, .55f, .95f, .55f, .72f, .55f, 1.10f, .55f, .78f, .62f } },
 };
 
@@ -348,13 +367,15 @@ static const struct chord *chord_ahead(uint32_t k)
     return chord_in(&STYLE[base_style].p[next_prog_ix], at - len, cyc_speed);
 }
 static int chord_pc(const struct chord *c, int i) { return (key_root + c->root + QUAL[c->q][i]) % 12; }
-static uint8_t speed_for(float centre)   /* half, normal or double: the one nearest the centre (a margin, no flapping) */
+/* half, normal or double: the one nearest the centre (R1: nearest as the ear hears it, a ratio: the turn at root 2,
+ * where 1.5 and 0.66 leaned to normal), 3 % of margin round the turns so a tempo on one does not flap */
+static uint8_t speed_for(float centre, uint8_t now)
 {
     float bpm = SR * 15.0f / sps;
-    float r = bpm / centre;
-    if (r > 1.5f) return 1;
-    if (r < 0.66f) return 4;
-    return 2;
+    float r = bpm / centre, up = 1.41421f, dn_ = 0.70711f, m = 1.03f;
+    if (now == 1) return r > up / m ? 1 : r < dn_ / m ? 4 : 2;
+    if (now == 4) return r < dn_ * m ? 4 : r > up * m ? 1 : 2;
+    return r > up * m ? 1 : r < dn_ / m ? 4 : 2;
 }
 static uint8_t track_style(int t) { return c_tstyle[t] == MSTYLE_BASE ? base_style : c_tstyle[t]; }
 /* the groove: a random of its own (the music's rng stays the song's: a slot's seed plays the same song) */
@@ -660,8 +681,9 @@ static char hs_name[12];
 static struct fm6v fm6_rhy[3], fm6_pad[3], fm6_lead;
 static uint8_t rhy_patch[FP_SIZE + 1], pad_patch[FP_SIZE + 1], lead_patch[FP_SIZE + 1];
 static uint8_t pad_bank = 0xFF;
-/* the pad (F6d-2): a voice of the bank by the harmony's style: strings for breakcore and dub, pads for the rest */
-static const uint8_t PAD_BANK[MSTYLES] = { 66, 3, 7, 11, 70 };
+/* the pad (F6d-2): a voice of the bank by the harmony's style: strings for breakcore and dub, pads for the rest.
+ * R1 sounds: acid's STRING 5 (Out of Space's eight bars of strings; 100 ms of attack, the bank's quickest string) */
+static const uint8_t PAD_BANK[MSTYLES] = { 66, 3, 82, 11, 70 };
 /* the bass's: our six (FM BASS plays BASS 1), then BASS 1..8, SYN BASS 1..8 */
 static const uint8_t BBANK[] = { 34, 38, 42, 46, 50, 54, 58, 62,  35, 39, 43, 47, 51, 55, 59, 63 };
 static int bbank_of(int snd) { return snd == MTIMBRE_FM ? 34 : snd >= MTIMBRE_BANK && snd < MTIMBRE_BANK + (int)sizeof BBANK ? BBANK[snd - MTIMBRE_BANK] : -1; }
@@ -730,32 +752,81 @@ static void layer_retime(struct layer *L, float mul)   /* the harmony's K4: its 
 {
     L->cd = ms_coef(L->dec0 * mul); L->cr = ms_coef(L->rel0 * mul);
 }
-static void voice_lead(struct layer *L, const int pcs[3])   /* each voice: its chord tone's nearest octave */
+/* R2/R3: a rub, two notes with the upper a minor second over the lower at any octave (m2, m9: VNL-1's rule; a major
+ * seventh, a chord's own, is not one) */
+static int rub_pair(int a, int b) { int lo = a < b ? a : b, hi = a < b ? b : a; return hi > lo && (hi - lo) % 12 == 1; }
+/* each voice: its chord tone's nearest octave (or the other octave in its range). R2: the top voice counts twice (it
+ * moves least, the common tones stay), no rub or unison inside; R3: none with the notes sounding elsewhere (`av`: the
+ * lead's, the other layer's) */
+static void voice_lead(struct layer *L, const int pcs[3], const int *av, int nav)
 {
     static const int8_t perm[6][3] = { {0,1,2}, {0,2,1}, {1,0,2}, {1,2,0}, {2,0,1}, {2,1,0} };
     int best[3] = { 0, 0, 0 }, best_cost = 1 << 30;
     for (int p = 0; p < 6; ++p) {
-        int cand[3], cost = 0;
+        int base[3], alt[3];
         for (int v = 0; v < 3; ++v) {
             int pc = pcs[perm[p][v]], old = L->voicing[v], n = old - ((old - pc) % 12 + 12) % 12;
             if (old - n > 6) n += 12;
             while (n < L->lo) n += 12;
             while (n > L->hi) n -= 12;
-            cand[v] = n;
-            cost += iabs(n - old);
+            base[v] = n;
+            alt[v] = n + 12 <= L->hi ? n + 12 : n - 12 >= L->lo ? n - 12 : n;
         }
-        if (cost < best_cost) { best_cost = cost; best[0] = cand[0]; best[1] = cand[1]; best[2] = cand[2]; }
+        for (int o = 0; o < 8; ++o) {
+            int cand[3], cost = 0, top = 0;
+            for (int v = 0; v < 3; ++v) { cand[v] = o >> v & 1 ? alt[v] : base[v]; cost += iabs(cand[v] - L->voicing[v]); }
+            for (int v = 1; v < 3; ++v) if (cand[v] > cand[top]) top = v;
+            cost += iabs(cand[top] - L->voicing[top]);
+            for (int a = 0; a < 3; ++a) for (int b = a + 1; b < 3; ++b) {
+                if (rub_pair(cand[a], cand[b])) cost += 40;
+                if (cand[a] == cand[b]) cost += 12;
+            }
+            for (int k = 0; k < nav; ++k) for (int v = 0; v < 3; ++v) if (rub_pair(cand[v], av[k])) cost += 40;
+            if (cost < best_cost) { best_cost = cost; best[0] = cand[0]; best[1] = cand[1]; best[2] = cand[2]; }
+        }
     }
     L->voicing[0] = best[0]; L->voicing[1] = best[1]; L->voicing[2] = best[2];
 }
 static void voice_strike(struct layer *L, struct voice *h, int kind);
 static const int TRIAD[3] = { 0, 1, 2 }, COLOUR[3] = { 1, 2, 3 };
+/* R2 (VNL-1, Impro-Visor's rootless voicings): with the bass on the root, the colour voicing leaves it out: the 3rd,
+ * the 7th and a colour from the chord's own scale, none a half step from another (three voices in a layer's range
+ * cannot keep a m9's 9th and 3rd a major 7th apart: they rubbed): a minor's 11th (the m11 of lo-fi and dub), a
+ * dominant's 9th (else its b13, else its 13th), a major 7th's 9th, 3-5-9 on a major triad; no colour in the scale:
+ * the 3rd, 5th and 7th. A chord with a bass of its own (an inversion) keeps its root. Plain (no colour): as written,
+ * but a major 7th's rhythm layer leaves its root (a minor 9th over the pad's 7th, always: the stabs sit above it) */
+static void chord_voicing(const struct chord *c, const int idx[3], int rich, int pcs[3])
+{
+    uint16_t m = SCALE[c->sc];
+    int t[3];
+    if (!rich || c->bass || c->q == Q_HDIM || c->q == Q_DIM) {
+        if (c->q == Q_MAJ7 && idx == TRIAD) idx = COLOUR;
+        for (int v = 0; v < 3; ++v) pcs[v] = chord_pc(c, idx[v]);
+        return;
+    }
+    int col = c->q == Q_DOM ? (m >> 2 & 1u ? 14 : m >> 8 & 1u ? 20 : m >> 9 & 1u ? 21 : 7)   /* (a b9 rubs the bass) */
+            : c->q == Q_MIN ? (m >> 5 & 1u ? 17 : 7) : (m >> 2 & 1u ? 14 : 7);
+    if (c->q == Q_MAJ) { t[0] = 4; t[1] = 7; t[2] = col == 7 ? 0 : col; }
+    else { t[0] = QUAL[c->q][1]; t[1] = QUAL[c->q][3]; t[2] = col; }
+    for (int v = 0; v < 3; ++v) pcs[v] = (key_root + c->root + t[v]) % 12;
+}
+static int lead_midi_now(void);
 static void layer_chord(struct layer *L, const struct chord *c, const int idx[3], int octave_up, float vel,
                         int gate_steps, int legato, float strum)   /* strum: samples between voices, up or down */
 {
-    int pcs[3] = { chord_pc(c, idx[0]), chord_pc(c, idx[1]), chord_pc(c, idx[2]) };
+    int pcs[3], col = STYLE[track_style(TRK_HARMONY)].colour, ln = lead_midi_now(), av[4], nav = 0;
+    chord_voicing(c, idx, !c_stress && col >= (L == &pad ? 1 : 2), pcs);
     static int down;
-    voice_lead(L, pcs);
+    if (!c_stress) {   /* R3: what sounds elsewhere, as this layer's voicing sees it (before its octave up) */
+        const struct layer *O = L == &pad ? &rhy : &pad;
+        if (ln >= 0) av[nav++] = ln - 12 * octave_up;
+        for (int v = 0; v < 3; ++v) {
+            const struct voice *h = &O->v[v];
+            if ((h->stage == 1 || h->stage == 2) && !h->kill) av[nav++] = h->midi - 12 * octave_up;
+            if (nav >= 4) break;
+        }
+    }
+    voice_lead(L, pcs, av, nav);
     down ^= 1;
     for (int v = 0; v < 3; ++v) {
         struct voice *h = &L->v[v];
@@ -780,6 +851,26 @@ static void layer_chord(struct layer *L, const struct chord *c, const int idx[3]
 static void layer_release(struct layer *L)
 {
     for (int v = 0; v < 3; ++v) if (L->v[v].stage && L->v[v].stage != 3) L->v[v].stage = 3;
+}
+static int sounding(const struct voice *h) { return (h->stage == 1 || h->stage == 2) && h->wait <= 0.0f && !h->kill; }
+static int harm_rubs(int midi)   /* R3: a harmony voice sounding rubs this note */
+{
+    for (int v = 0; v < 3; ++v) if ((sounding(&pad.v[v]) && rub_pair(pad.v[v].midi, midi)) || (sounding(&rhy.v[v]) && rub_pair(rhy.v[v].midi, midi))) return 1;
+    return 0;
+}
+/* R3: the chord changes: the rhythm layer's notes not in the new one let go (a hand lifted; they rubbed the pad's) */
+static void rhy_lift(const struct chord *c)
+{
+    int pcs[3];
+    chord_voicing(c, COLOUR, STYLE[track_style(TRK_HARMONY)].colour >= 2, pcs);
+    for (int v = 0; v < 3; ++v) {
+        struct voice *h = &rhy.v[v];
+        if (!sounding(h)) continue;
+        int pc = ((h->midi % 12) + 12) % 12, in = 0;
+        for (int i = 0; i < 4; ++i) if (chord_pc(c, i) == pc) in = 1;
+        for (int i = 0; i < 3; ++i) if (pcs[i] == pc) in = 1;
+        if (!in) h->stage = 3;
+    }
 }
 /* OPT: the governor (fm1_open's way: a cost per voice, a capacity that learns). An FM6 voice costs the operators its
  * last block ran plus one (its envelopes, its LFO): 7 at most, 56 the eight. The FM6 voices sounding may cost
@@ -909,6 +1000,11 @@ static void schedule(float delay, int octave, float vel, int gate, const struct 
     {   /* F7a: question and answer: a strike on a 16th the melody attacks (a bar's downbeat aside) steps back */
         uint32_t at = g + (uint32_t)(delay / (sps > 1.0f ? sps : 1.0f) + 0.5f);
         if (at % 16u != 0 && !heard_muted[TRK_MELODY] && mel_attack_at(at)) vel *= 0.5f;
+        if (at % 16u != 0 && !heard_muted[TRK_MELODY]) {   /* R3: a busy lead (4 attacks a bar or more): half the comping */
+            int n = 0;
+            for (uint32_t s = at - at % 16u; s < at - at % 16u + 16u; ++s) n += mel_attack_at(s);
+            if (n >= 4 && hrand() < 0.5f) return;
+        }
     }
     for (int i = 0; i < 8; ++i) if (!pend[i].live) {
         pend[i].wait = delay; pend[i].octave = octave; pend[i].vel = vel; pend[i].gate = gate;
@@ -1064,7 +1160,7 @@ static void rhythm_phrase(void)
 set:
     if (md == MD_STABS) { rhythm_set(R_STABS); stab_mask = STAB_PATTERNS[rnd(3)]; }
     else if (FAMILY[md] == 1) {
-        rhythm_set(R_SKANK); rhy.lo = 58; rhy.hi = 74; jz_kind = md - MD_JCOMP;
+        rhythm_set(R_SKANK); rhy.lo = 52; rhy.hi = 69; jz_kind = md - MD_JCOMP;   /* R3: E3..A4, under the lead (VNL-1) */
         layer_shape(&rhy, T_ORGAN, 3, 160, 0.55f, 45, 5000, 0, 1.4f, 0.26f);
     } else rhythm_set(md == MD_C ? R_BUBBLE : R_SKANK);
     {   /* the sound the figure is played on (F6b); dub in AUTO: the guitar chops the skank, the organ bubbles */
@@ -1141,6 +1237,11 @@ struct bev { int8_t on, kind, deg, len, slide, acc; };
 static struct bev bseq[32], riff[16], acid[16];
 static int b_age, b_left, bmode = MBASS_LONG, bass_sound_now = MTIMBRE_REESE;
 static int root_midi(const struct chord *c) { return 33 + ((key_root + c->root) % 12 + 3) % 12; }   /* A1..G#2 */
+static int bass_root(const struct chord *c)   /* R1: the note the bass takes for the root: the chord's own bass (an inversion) */
+{
+    int n = root_midi(c) + c->bass;
+    return n > 47 ? n - 12 : n;   /* (E1..B2, VNL-1's) */
+}
 static int scale_note(const struct chord *c, int idx)   /* the idx-th step of the chord's scale over its root */
 {
     uint16_t m = SCALE[c->sc];
@@ -1158,10 +1259,11 @@ static int bev_note(const struct bev *e, int v)
         uint32_t ahead = (uint32_t)((float)(16 - v % 16) * 2.0f / (float)feel[TRK_BASS] + 0.5f);
         const struct chord *nx = chord_ahead(ahead);
         if (track_style(TRK_BASS) != MSTYLE_JAZZ)   /* F6c: chromatic only in the walk; elsewhere a step of its scale */
-            return scale_note(nx, e->deg == 5 ? -1 : 1);
-        return root_midi(nx) + (e->deg == 5 ? -1 : 1);
+            return nx->bass ? bass_root(nx) + (e->deg == 5 ? -1 : 1) : scale_note(nx, e->deg == 5 ? -1 : 1);
+        return bass_root(nx) + (e->deg == 5 ? -1 : 1);
     }
-    if (e->deg == 4) return root_midi(cur_chord) + 12;
+    if (e->deg == 4) return bass_root(cur_chord) + 12;
+    if (e->deg == 0) return bass_root(cur_chord);
     return root_midi(cur_chord) + (QUAL[cur_chord->q][e->deg] % 12);
 }
 static int pick_deg(void) { unsigned x = rnd(100); return x < 35 ? 0 : x < 55 ? 4 : x < 80 ? 2 : x < 90 ? 3 : 1; }
@@ -1207,7 +1309,7 @@ static void make_acid(int mutate)
         int i = k & 15;
         struct bev *ev = &acid[i];
         ev->on = (int8_t)(i == 0 || frnd() < 0.42f + 0.4f * e); ev->kind = K_SCALE; ev->deg = STEPS[rnd(11)]; ev->len = 1;
-        ev->slide = (int8_t)(rnd(100) < 24); ev->acc = (int8_t)(rnd(100) < 30);
+        ev->slide = (int8_t)(rnd(100) < 24); ev->acc = (int8_t)(rnd(100) < 40);   /* R1: TB-3PO's accent 0.4 */
     }
     acid[0].deg = 0;
 }
@@ -1239,7 +1341,8 @@ static void bass_plan(void)   /* the bass track's own phrase starts */
     if (want_mode >= 0) { if (want_mode != bmode) { bmode = want_mode; b_age = 0; } }
     else if (form_on && sect()->bass != BL_STYLE) {   /* the section says: held roots, or the style's strongest */
         int m = MBASS_LONG;
-        if (sect()->bass == BL_STRONG) {
+        if (sect() == &SECT[S_BREAKDOWN] && S->bd_mode != MAUTO) m = S->bd_mode;   /* R1: the style's own (acid: booms) */
+        else if (sect()->bass == BL_STRONG) {
             unsigned best = 0;
             for (int i = 0; i < MBASS_MODES; ++i) if (i != MBASS_KICK && S->bass_w[i] > best) { best = S->bass_w[i]; m = i; }
         }
@@ -1249,7 +1352,12 @@ static void bass_plan(void)   /* the bass track's own phrase starts */
         if (m != bmode) { bmode = m; b_age = 0; }
         b_left = 2 + (int)rnd(3);
     }
-    bass_sound_now = c_timbre == MAUTO ? S->bass_sound : c_timbre;
+    {   /* R1: the style's sound; in a BREAKDOWN its own, in the hot part (a DROP; the form off: the energy up) its own */
+        int snd = S->bass_sound;
+        if (form_on && sect() == &SECT[S_BREAKDOWN] && S->bd_sound != MAUTO) snd = S->bd_sound;
+        else if (S->bass_hot != MAUTO && (form_on ? sect() == &SECT[S_DROP] : e >= 0.75f)) snd = S->bass_hot;
+        bass_sound_now = c_timbre == MAUTO ? snd : c_timbre;
+    }
     {   /* F6d-2: a voice of the bank: its patch now (the note sounding keeps its copy) */
         int b = bbank_of(bass_sound_now);
         if (b >= 0 && b != bass.fmb) fm6_unpack(FM6_BANK[b], bass_patch);
@@ -1293,6 +1401,11 @@ static void bass_plan(void)   /* the bass track's own phrase starts */
     default: break;
     }
 }
+static int bass_rubs(int midi)
+{
+    int ln = lead_midi_now();
+    return (!heard_muted[TRK_HARMONY] && harm_rubs(midi)) || (ln >= 0 && rub_pair(midi, ln));
+}
 static void bass_step(int v)
 {
     if (stress) {   /* the CPU test: STRESS_PATCH, held */
@@ -1311,7 +1424,14 @@ static void bass_step(int v)
         slide = v > 0 && bseq[v - 1].slide && bseq[v - 1].on;
     }
     float vel = note_vel(TRK_BASS);
-    bass_play(bev_note(e, v), (float)len * vsps(TRK_BASS) * (len == 1 ? 0.55f : 0.92f) * gate_mul(TRK_BASS, vel), slide, e->acc, vel);
+    int note = bev_note(e, v);
+    if (bass_rubs(note)) {   /* R3: a passing note rubbing the harmony or the lead: the other way */
+        struct bev o = *e;
+        if (o.kind == K_SCALE && (o.deg == 1 || o.deg == -1)) o.deg = (int8_t)-o.deg;
+        else if (o.kind == K_DEG && (o.deg == 5 || o.deg == 6)) o.deg = (int8_t)(11 - o.deg);
+        if (o.deg != e->deg) { int n2 = bev_note(&o, v); if (!bass_rubs(n2)) note = n2; }
+    }
+    bass_play(note, (float)len * vsps(TRK_BASS) * (len == 1 ? 0.55f : 0.92f) * gate_mul(TRK_BASS, vel), slide, e->acc, vel);
 }
 
 /* ------------------------------------------------------------- the melody --- */
@@ -1380,9 +1500,9 @@ void music_mel_seed(unsigned i) { c_mseed = (uint8_t)(i < NSEEDS ? i : MAUTO); }
 /* each style: its seeds (AUTO), its modes' weights (SEED RIFF LINE ANSWER), its sound */
 static const struct { uint8_t n, seeds[5], w[MMEL_MODES], sound; } MSTY[MSTYLES] = {
     { 4, { 0, 1, 2, 3 }, { 60, 0, 40, 0 }, MMSOUND_STRING },          /* breakcore */
-    { 3, { 9, 8, 5 }, { 20, 0, 50, 30 }, MMSOUND_BANK + 8 },          /* jazz: WOODWIND 1 (F6d-2) */
+    { 3, { 9, 8, 5 }, { 20, 0, 50, 30 }, MMSOUND_BRASS },             /* jazz: R1, US3's trumpet (F6d-2: WOODWIND 1) */
     { 3, { 3, 1, 8 }, { 20, 80, 0, 0 }, MMSOUND_SQUARE },             /* acid */
-    { 4, { 4, 2, 5, 9 }, { 20, 50, 0, 30 }, MMSOUND_SAW },            /* hip hop */
+    { 4, { 4, 2, 5, 9 }, { 20, 50, 0, 30 }, MMSOUND_REED },           /* hip hop: R1, Clint Eastwood's melodica (a saw) */
     { 3, { 7, 6, 4 }, { 30, 0, 0, 70 }, MMSOUND_REED },               /* dub */
 };
 
@@ -1391,9 +1511,15 @@ static struct {
     int on, stage, sound, kc; float ph[2], freq, target, env, fenv, vel, gate_left, vib_ph, age, ca, cd, cr; struct svf f;
     struct ks str; float scoop, swell;   /* F6b: the plucked line, a reed's or a brass's pitch coming up into the note, the swell */
     int fmb, keyed;                      /* F6d-2: the bank's voice it plays (-1: ours), its keys still down */
+    int midi;                            /* R3: the note it plays */
 } lead;
+static int lead_midi_now(void)   /* R3: the lead's note while it sounds and is heard, else -1 */
+{
+    return lead.on && lead.stage != 3 && !heard_muted[TRK_MELODY] ? lead.midi : -1;
+}
 static void lead_note(int midi, float gate, float vel)
 {
+    lead.midi = midi;
     lead.target = mtof((float)midi);
     if (lead.fmb >= 0) {   /* F6d-2: a voice of the bank; with the glide on, a note into a held one glides (legato) */
         int legato = lead.on && lead.stage != 3 && m_glide > 0.0f;
@@ -1847,6 +1973,19 @@ static void mel_fit(void)
         if (32 - (v + e->len) > 0 && 32 - (v + e->len) <= 6) e->len = (int8_t)(32 - v);   /* held to the end */
     }
 }
+/* R3: the lead strikes a note a harmony voice rubs (VNL-1: never a minor second between parts): the harmony gives way.
+ * The pad is voiced again round it (its voices glide there, as at a chord's change); a voice still rubbing, and the
+ * rhythm layer's, fade out (the governor's 8 ms) */
+static void harm_yield(int midi)
+{
+    int any = 0;
+    for (int v = 0; v < 3; ++v) if (sounding(&pad.v[v]) && rub_pair(pad.v[v].midi, midi)) any = 1;
+    if (any && pad_on && cur_chord) layer_chord(&pad, cur_chord, COLOUR, 0, 1.0f, 0, 1, 0.0f);
+    for (int l = 0; l < 2; ++l) {
+        struct layer *L = l ? &rhy : &pad;
+        for (int v = 0; v < 3; ++v) if (sounding(&L->v[v]) && rub_pair(L->v[v].midi, midi)) L->v[v].kill = 1;
+    }
+}
 static void mel_sound(const struct mev *e, int v, int duck)
 {
     float E = mel_expr();
@@ -1868,6 +2007,7 @@ static void mel_sound(const struct mev *e, int v, int duck)
     if (duck) vel *= 0.63f;                                                   /* under the snare: -4 dB */
     vel = vel < 0.2f ? 0.2f : vel > 1.25f ? 1.25f : vel;
     lead_note(midi, (float)e->len * vsps(TRK_MELODY) * 0.9f * gate, vel);
+    if ((e->len >= 2 || v % 4 == 0) && !heard_muted[TRK_MELODY]) harm_yield(midi);   /* R3: a held or strong note */
 }
 static int mel_attack_at(uint32_t step)   /* 1: the melody attacks on that 16th of the break (this phrase's plan) */
 {
@@ -1958,7 +2098,7 @@ static void form_step(void)   /* each 16th of the break, the form playing */
     fbright = trans_down && left <= 32u ? 0.3f + 0.7f * (float)left / 32.0f : 1.0f;
     if (left == 2u && trans_up && !heard_muted[TRK_BASS] && !form_mute[TRK_BASS] && bmode != MBASS_KICK) {
         uint32_t ahead = 2u;   /* the bass's push: a half step under the next root, sliding in */
-        bass_play(root_midi(chord_ahead(ahead)) - 1, 2.0f * sps, 0, 1, 1.0f);
+        bass_play(bass_root(chord_ahead(ahead)) - 1, 2.0f * sps, 0, 1, 1.0f);
     }
 }
 static int form_hole(int t)   /* the harmony's hole before a rise (half a bar), everything's last bar before a drop */
@@ -2066,8 +2206,8 @@ static void on_step(int step, uint32_t at)
         if (!form_on) song_seed = rng;
         int new_style = c_style != base_style;
         base_style = c_style;
-        feel[TRK_BREAK] = speed_for(STYLE[base_style].centre);
-        for (int t = TRK_BASS; t < TRACKS; ++t) feel[t] = speed_for(STYLE[track_style(t)].centre);
+        feel[TRK_BREAK] = speed_for(STYLE[base_style].centre, new_style ? 2u : feel[TRK_BREAK]);
+        for (int t = TRK_BASS; t < TRACKS; ++t) feel[t] = speed_for(STYLE[track_style(t)].centre, new_style ? 2u : feel[t]);
         if (new_style) { next_prog_ix = c_prog == MAUTO ? (uint8_t)rnd(4) : c_prog; cycle_start(); song_req = 1; }
     }
     {   /* the form: on, off; a new song (at PLAY, a new style, turned on) from a phrase's start */
@@ -2080,7 +2220,11 @@ static void on_step(int step, uint32_t at)
     if (bpos - cyc_start >= prog_len(P(), cyc_speed)) cycle_start();
     {
         const struct chord *c = chord_in(P(), bpos - cyc_start, cyc_speed);
-        if (c != cur_chord) { cur_chord = c; if (pad_on && !form_hole(TRK_HARMONY)) layer_chord(&pad, c, COLOUR, 0, 1.0f, 0, 1, 0.0f); }
+        if (c != cur_chord) {
+            cur_chord = c;
+            rhy_lift(c);
+            if (pad_on && !form_hole(TRK_HARMONY)) layer_chord(&pad, c, COLOUR, 0, 1.0f, 0, 1, 0.0f);
+        }
     }
     if (g % 16u == 0) autodub_bar();
     jungle_swing((unsigned)(swing_of(TRK_BREAK) * (float)JUNGLE_TICKS + 0.5f));   /* the break's own swing, from its next 16th */
@@ -2098,14 +2242,15 @@ static void on_hit(int slice, int pitch)
     fx_throw(slice);
     if (bmode != MBASS_KICK || jungle_roll_active() == 1 || !cur_chord) return;
     if (!(kick_mask >> slice & 1u)) return;
-    int note = root_midi(cur_chord);
-    bass_play(note < 36 ? note + 12 : note, SR * 0.12f, jungle_roll_active() == 2, 1, 1.0f + human_of(TRK_BASS) * 0.12f * (hrand() - 0.5f));
+    int note = bass_root(cur_chord);
+    float hold = bass_sound_now == MTIMBRE_SUB ? 0.35f : 0.12f;   /* R1: on the sub, an 808's boom */
+    bass_play(note < 36 ? note + 12 : note, SR * hold, jungle_roll_active() == 2, 1, 1.0f + human_of(TRK_BASS) * 0.12f * (hrand() - 0.5f));
 }
 
 void music_init(void)
 {
     for (int i = 0; i < 1024; ++i) sine_tab[i] = fm_sinf(6.2831853f * (float)i * (1.0f / 1024.0f));
-    pad.lo = 55; pad.hi = 74; pad.pan0 = 0.3f;
+    pad.lo = 55; pad.hi = 72; pad.pan0 = 0.3f;   /* R3: G3..C5 (VNL-1) */
     layer_shape(&pad, T_FM6, 180, 400, 1.0f, 600, 900, 0, 0.7f, 0.32f);   /* F6d-2: FM6 (the layer's envelope: a fade) */
     pad.patch = pad_patch; rhy.patch = rhy_patch;
     for (int v = 0; v < 3; ++v) pad.v[v].fm = &fm6_pad[v];
@@ -2538,12 +2683,17 @@ static void render_chunk(int32_t *lr, unsigned n)
         }
         for (unsigned k = i; k < j; ++k) buf_bass[k] = bass_render() * 0.55f;
         for (unsigned k = i; k < j; ++k) buf_mel[k] = lead_render() * 0.32f;
-        for (unsigned k = i; k < j; ++k) {
-            float l = 0.0f, r = 0.0f;
-            layer_render(&pad, &l, &r, g_pad);
-            layer_render(&rhy, &l, &r, g_pad);
-            buf_harm[2 * k] = l;
-            buf_harm[2 * k + 1] = r;
+        {   /* R3: the harmony 3 dB under the lead while it sounds (VNL-1), gliding ~45 ms */
+            static float h_duck = 1.0f;
+            float to = lead_midi_now() >= 0 && lvl[TRK_MELODY] > 0.0f && !c_stress ? 0.708f : 1.0f;
+            for (unsigned k = i; k < j; ++k) {
+                float l = 0.0f, r = 0.0f;
+                layer_render(&pad, &l, &r, g_pad);
+                layer_render(&rhy, &l, &r, g_pad);
+                h_duck += (to - h_duck) * 0.0005f;
+                buf_harm[2 * k] = l * h_duck;
+                buf_harm[2 * k + 1] = r * h_duck;
+            }
         }
         i = j;
     }

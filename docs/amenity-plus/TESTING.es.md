@@ -273,9 +273,9 @@ La línea de abajo de la pantalla dice qué hace cada control en ese foco.
 | Estilo | Cómo se siente | Velocidad típica |
 |---|---|---|
 | **BREAKCORE** | Caótico, rápido y ruidoso; electrónica extrema. | ~170 |
-| **JAZZ** | Suelto, con rengueo, bajo que camina, acordes de piano. | ~100 |
-| **ACID** | El bajo chirriante y nervioso del acid house, hipnótico. | ~135 |
-| **HIP HOP** | Pesado, con balanceo, piano eléctrico de fondo. | ~125 |
+| **JAZZ** | Suelto, con rengueo, bajo que camina o repite un riff, piano y trompeta (como US3). | ~116 |
+| **ACID** | El bajo chirriante y nervioso del acid house, cuerdas de rave (como The Prodigy). | ~140 |
+| **HIP HOP** | Pesado, con balanceo, piano y una melódica (como Gorillaz). | ~88 |
 | **DUB** | Lento, mucho espacio, ecos y reverb, bajo profundo, guitarra a contratiempo. | ~85 |
 
 > El tempo no cambia solo con el estilo: lo ponés en AMENITY. Si un estilo suena demasiado rápido o lento,

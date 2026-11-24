@@ -83,6 +83,24 @@ el foco. La línea de abajo de la pantalla dice qué hace cada uno.
 Arriba a la derecha se ven el acorde, la sección y su compás (p. ej. `CHORUS 3/8`) y la progresión.
 `A:` antes de un valor indica que lo elige el estilo (AUTO).
 
+**Los estilos** (recetas de dev26, cada uno con un artista de referencia):
+
+| Estilo | Referencia | Centro | Progresiones (PRESET) | Sonidos AUTO: bajo · armonía + pad · melodía |
+|---|---|---|---|---|
+| **BREAKCORE** | Venetian Snares | 170 | EPIC, DRAMA, ANDALUZ, BAROQUE | SUB (REESE en el DROP, o con ENERGY alta sin forma) · HARPSI + STRING 1 · STRING |
+| **JAZZ** | US3 | 116 | DORIAN, II-V-I, CANTALOUPE, BLUES 12 | FINGER · PIANO 2 + SYN PAD 1 · BRASS |
+| **ACID** | The Prodigy | 140 | ONE CHORD, RAVE, PHRYGIAN, RISE | ACID (en el BREAKDOWN, booms de SUB con el kick) · SAW + STRING 5 · SQUARE |
+| **HIP HOP** | Gorillaz | 88 | TWO, CLINT, PUENTE, BLUES 8 | SUB · PIANO 8 + SYN PAD 3 · REED |
+| **DUB** | High Tone | 85 | ONE CHORD, I-VII, ORIENTE, ROOTS | DUB · GUITAR + STRING 2 · REED |
+
+- **CANTALOUPE**: i7 – bVI7 – vi7 – i7, cuatro compases cada uno (Cantaloupe Island, el tema que samplea US3).
+- **CLINT**: i – bII con la quinta del bII en el bajo (Clint Eastwood). **PUENTE**: i – III – IV – III, dórico.
+- **ORIENTE**: I en frigio dominante y bII, el color "oriental" del dub de High Tone.
+- **Acordes:** en JAZZ y HIP HOP la armonía toca sin la tónica (la toca el bajo) y con un color: la 11 en los
+  menores, la 9 en los mayores y dominantes. En DUB solo el pad lleva color. Ninguna parte forma un semitono con
+  otra: si la melodía pisa una nota de un acorde, el acorde se corre. La armonía baja 3 dB mientras suena la
+  melodía.
+
 ### BREAK
 
 | Control | Qué hace |
@@ -106,8 +124,10 @@ Arriba a la derecha se ven el acorde, la sección y su compás (p. ej. `CHORUS 3
 
 En el centro, 0 en CUTOFF/RESO/BRIGHT/MOVEMENT/DECAY significa "como lo arma el sonido".
 
-La velocidad de cada pista (mitad, normal, doble) se ajusta sola según el tempo y el estilo. La línea de abajo
-muestra `HALF SPEED` o `DOUBLE SPEED` cuando no es la normal.
+La velocidad de cada pista (mitad, normal, doble) se ajusta sola: la que queda más cerca del **centro** del estilo,
+con un margen para que no salte. El centro no cambia el tempo (ese lo ponés en AMENITY). Ejemplo con el break a
+170: HIP HOP (centro 88) toca a media velocidad, como a 85. JAZZ (116) pasa a media velocidad por encima de ~169 y
+vuelve a la normal por debajo de ~159; entre esos dos sigue como venía. La línea de abajo muestra `HALF SPEED` o `DOUBLE SPEED` cuando no es la normal.
 
 ### Groove (SEL mantenido)
 
