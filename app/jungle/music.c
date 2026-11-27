@@ -122,8 +122,8 @@ static float knob_mul(unsigned v) { return fm_exp2f(((float)v - 64.0f) * (1.0f /
 
 /* ------------------------------------------------------------ the harmony's data --- */
 /* chord qualities: the four tones over the root */
-enum { Q_MIN, Q_MAJ, Q_DOM, Q_MAJ7, Q_HDIM, Q_DIM };
-static const int8_t QUAL[6][4] = { {0,3,7,10}, {0,4,7,12}, {0,4,7,10}, {0,4,7,11}, {0,3,6,10}, {0,3,6,9} };
+enum { Q_MIN, Q_MAJ, Q_DOM, Q_MAJ7, Q_HDIM, Q_DIM, Q_SUS };   /* Q_SUS (27 nov, hack 23): a 7sus4, the 4th resolving */
+static const int8_t QUAL[7][4] = { {0,3,7,10}, {0,4,7,12}, {0,4,7,10}, {0,4,7,11}, {0,3,6,10}, {0,3,6,9}, {0,5,7,10} };
 /* the scales, over the chord's root (bit n: n semitones up) */
 enum { S_AEO, S_DOR, S_PHR, S_PHRDOM, S_HARM, S_MEL, S_MIX, S_ION, S_LYD, S_LOC, S_MPENT, S_BLUES, S_LYDDOM, S_LYD2 };
 #define B(n) (1u << (n))
@@ -219,7 +219,8 @@ enum { BL_LONG, BL_STYLE, BL_STRONG };   /* the bass: held roots, the style's li
 #define PL_HARM 4u
 struct sect_kind { const char *name; float e0, e1; uint8_t play, harm, bass; float dub; };
 static const struct sect_kind SECT[S_KINDS] = {
-    { "INTRO",     0.30f, 0.30f, PL_BREAK | PL_BASS | PL_HARM, H_PAD,  BL_LONG,   0.0f },   /* the bass or the pad */
+    { "INTRO",     0.30f, 0.30f, PL_BREAK | PL_BASS | PL_HARM, H_RHY,  BL_STYLE,  0.0f },   /* hack 03: the chorus's
+                                                                    * stuff, less of it: the bass from the half */
     { "VERSE",     0.40f, 0.40f, PL_BREAK | PL_BASS | PL_HARM, H_RHY,  BL_STYLE,  0.0f },
     { "PRE",       0.50f, 0.85f, PL_BREAK | PL_BASS | PL_HARM, H_RHY,  BL_STYLE,  0.0f },
     { "CHORUS",    0.80f, 0.80f, PL_BREAK | PL_BASS | PL_HARM, H_FULL, BL_STYLE,  0.0f },
@@ -356,21 +357,54 @@ static uint32_t prog_len(const struct prog *p, float speed)   /* in half-16ths *
     for (int i = 0; i < p->n; ++i) n += (uint32_t)((float)p->c[i].beats * 8.0f * speed);
     return n;
 }
-static const struct chord *chord_in(const struct prog *p, uint32_t at, float speed)
+/* 27 nov, the harmony's hacks, each a progression's turn (rh: which this turn takes, rolled a turn ahead):
+ * RH_SUS (hack 23): a chord of a bar or more opens on its 7sus4, the 3rd comes on its 2nd beat;
+ * RH_IV (hack 22): a major IV turns minor for its second half (the iv borrowed from the minor);
+ * RH_SD (hack 24): the turn's last two beats are the dominant of the next turn's first chord (a secondary dominant).
+ * The changed chords are kept in a little ring, so a pointer to one stays what it was while it sounds. */
+enum { RH_SD = 1, RH_IV = 2, RH_SUS = 4 };
+static uint8_t rh_now, rh_next;
+static const struct chord *rh_keep(const struct chord *src, int kind, int root, uint8_t q, uint8_t sc)
+{
+    static struct { struct chord c; const struct chord *src; int kind, root; } ring[12];
+    static int at;
+    for (int i = 0; i < 12; ++i)
+        if (ring[i].src == src && ring[i].kind == kind && ring[i].root == root) return &ring[i].c;
+    at = (at + 1) % 12;
+    ring[at].src = src; ring[at].kind = kind; ring[at].root = root;
+    ring[at].c = *src;
+    ring[at].c.root = (int8_t)root; ring[at].c.q = q; ring[at].c.sc = sc; ring[at].c.bass = 0;
+    ring[at].c.nm = kind == RH_SD ? "V/" : kind == RH_IV ? "iv" : "sus4";
+    return &ring[at].c;
+}
+static const struct chord *chord_play(const struct prog *p, const struct prog *np, uint32_t at, float speed, uint8_t rh)
 {
     for (int i = 0; i < p->n; ++i) {
-        uint32_t d = (uint32_t)((float)p->c[i].beats * 8.0f * speed);
-        if (at < d) return &p->c[i];
-        at -= d;
+        const struct chord *c = &p->c[i];
+        uint32_t d = (uint32_t)((float)c->beats * 8.0f * speed), beat = (uint32_t)(8.0f * speed);
+        if (at >= d) { at -= d; continue; }
+        if (rh & RH_SD && np && i == p->n - 1 && c->beats >= 2 && at >= d - 2u * beat) {
+            const struct chord *t = &np->c[0];
+            int r = (t->root + 7) % 12;
+            if (t->root != c->root && !(c->q == Q_DOM && c->root == r))
+                return rh_keep(c, RH_SD, r, Q_DOM, t->q == Q_MIN || t->q == Q_HDIM ? S_PHRDOM : S_MIX);
+        }
+        if (rh & RH_IV && c->root == 5 && (c->q == Q_MAJ || c->q == Q_MAJ7) && at >= d / 2u)
+            return rh_keep(c, RH_IV, 5, Q_MIN, S_DOR);
+        if (rh & RH_SUS && c->beats >= 4 && at < beat && c->q != Q_HDIM && c->q != Q_DIM && !c->bass)
+            return rh_keep(c, RH_SUS, c->root, Q_SUS, c->sc);
+        return c;
     }
     return &p->c[0];
 }
+static const struct chord *chord_in(const struct prog *p, uint32_t at, float speed) { return chord_play(p, 0, at, speed, 0); }
 /* the chord sounding k real 16ths from now (the progression after this one when it falls beyond) */
 static const struct chord *chord_ahead(uint32_t k)
 {
+    const struct prog *np = &STYLE[base_style].p[next_prog_ix];
     uint32_t at = bpos + k * feel[TRK_BREAK] - cyc_start, len = prog_len(P(), cyc_speed);
-    if (at < len) return chord_in(P(), at, cyc_speed);
-    return chord_in(&STYLE[base_style].p[next_prog_ix], at - len, cyc_speed);
+    if (at < len) return chord_play(P(), np, at, cyc_speed, rh_now);
+    return chord_play(np, 0, at - len, cyc_speed, rh_next);
 }
 static int chord_pc(const struct chord *c, int i) { return (key_root + c->root + QUAL[c->q][i]) % 12; }
 /* half, normal or double: the one nearest the centre (R1: nearest as the ear hears it, a ratio: the turn at root 2,
@@ -409,6 +443,8 @@ static float gate_mul(int t, float vel)   /* louder notes held a little longer, 
 /* the form: the song (a form of the style's, its three progressions), the section sounding */
 static uint8_t form_on, song_var, sec_i, sec_prog[3], song_req = 1;
 static uint32_t sec_start, sec_len;                 /* half-16ths of the BASE */
+static uint8_t hush;                                 /* hack 06: the 8th before a drop, silent */
+static float riser = -1.0f;                          /* bonus 02 C: the riser's way to the drop, 0..1 (-1: none) */
 static uint8_t form_mute[TRACKS], form_override[TRACKS], last_want[TRACKS] = { 0, 1, 1, 1 };
 static uint8_t trans_up, trans_drop, trans_down, fill_asked;
 /* (fbright, the harmony's filter closing into a smaller section: with the small pieces above) */
@@ -442,6 +478,18 @@ static void pick_next_prog(void)
     next_prog_ix = prog_ix;
     if (rnd(100) < 40) do next_prog_ix = (uint8_t)rnd(4); while (next_prog_ix == prog_ix);
 }
+static uint8_t rh_roll(void)   /* the harmony's hacks for a turn: each style its share; none in an intro */
+{
+    static const uint8_t SD[MSTYLES] = { 30, 60, 25, 50, 20 }, IV[MSTYLES] = { 30, 40, 20, 40, 20 },
+                         SUS[MSTYLES] = { 20, 35, 15, 35, 30 };
+    int st = base_style, k = form_on ? FORM[base_style][song_var].s[sec_i][0] : S_VERSE;
+    if (k == S_INTRO || c_stress) return 0;
+    uint8_t r = 0;
+    if (rnd(100) < SD[st]) r |= RH_SD;
+    if (rnd(100) < IV[st]) r |= RH_IV;
+    if (rnd(100) < SUS[st]) r |= RH_SUS;
+    return r;
+}
 static void cycle_start(void)
 {
     if (c_root >= 0) key_root = c_root;
@@ -449,6 +497,8 @@ static void cycle_start(void)
     cyc_start = bpos;
     cyc_speed = c_speed;
     pick_next_prog();
+    rh_now = rh_next;
+    rh_next = rh_roll();
 }
 
 /* ------------------------------------------------- a plucked string (F6b) --- */
@@ -1048,10 +1098,12 @@ static const char *const MD_NAME[MD_COUNT] = { "A", "B", "C", "D", "J COMP", "J 
 enum { STRESS_PATCH = 3 };
 static int md = MD_A, fam_left, build_was_on, rhythm_on, pad_on, pad_left, stress;
 static uint8_t harm_mode_now = MHARM_MIX, harm_sound_now = MHSOUND_ORGAN;
+/* (27 nov, Marote: "los stabs caen raros en el tempo": two had no downbeat, odd 16ths swung, a stab dropped at random
+ * anywhere.) Now each starts on the one, the rest on 8ths but a tresillo's 3, and the one is never dropped */
 static const uint16_t STAB_PATTERNS[3] = {
-    (1u << 0) | (1u << 3) | (1u << 6) | (1u << 10) | (1u << 13),
-    (1u << 2) | (1u << 7) | (1u << 10) | (1u << 14),
-    (1u << 0) | (1u << 6) | (1u << 11),
+    (1u << 0) | (1u << 3) | (1u << 6) | (1u << 8),      /* the tresillo, then 3 */
+    (1u << 0) | (1u << 6) | (1u << 10),                 /* 1, the and of 2, the and of 3 */
+    (1u << 0) | (1u << 4) | (1u << 8) | (1u << 12),     /* the four, rave's */
 };
 static uint16_t stab_mask;
 
@@ -1122,7 +1174,7 @@ static void skank_step(int v)
     case MD_C: if (in8 == 4) schedule(0, 0, 0.9f, 1, 0); else if ((in8 == 2 || in8 == 6) && frnd() < 0.5f + e) schedule(0, 1, 0.4f, 1, 0); break;
     case MD_D: if (v % 4 == 2) schedule(0, 0, 0.9f, 1, 0); break;
     case MD_STABS:
-        if (stab_mask >> (v % 16) & 1u && frnd() < 0.6f + 0.4f * e)
+        if (stab_mask >> (v % 16) & 1u && (v % 16 == 0 || frnd() < 0.6f + 0.4f * e))
             schedule(frnd() * 0.004f * SR, 1, 0.8f + 0.2f * frnd(), 2, 0);
         break;
     default: break;
@@ -1175,6 +1227,7 @@ set:
         int snd = harm_sound_now;
         if (c_hsound == MAUTO && snd == MHSOUND_GUITAR && md == MD_C) snd = MHSOUND_ORGAN;
         if (c_hsound == MAUTO && md == MD_STABS) snd = MHSOUND_HIT;   /* F6e (Marote, 27 nov): the stabs on our ORCH HIT */
+        if (snd == MHSOUND_HIT) { rhy.lo = 55; rhy.hi = 70; }         /* (an octave of strings over it: lower than a saw's) */
         int bk = hbank_of(snd);
         if (bk >= 0) {   /* F6d: a voice of the bank; its own envelopes shape it (the layer's: open, a long release) */
             fm6_unpack(fm6_voice(bk), rhy_patch);
@@ -1451,34 +1504,38 @@ static void bass_step(int v)
 #define MR 99   /* a rest */
 struct mnote { int8_t deg, alt, dur; };
 struct seed { const char *name; uint8_t n; struct mnote m[20]; };
+/* 27 nov (Marote: the seeds "parecen cajitas musicales", "muy pegadas a los temas originales", "disonantes con los
+ * estilos"): the music-box ones out (Fur Elise, the Minuet, Greensleeves, the Gymnopedie, the Badinerie, the
+ * Entertainer); in, darker and stranger ones, each its opening cell (the chorus states only that, hook_n). All by
+ * composers dead more than 70 years, published before 1929. Steps of the minor scale (0 the tonic); the first four kept. */
 static const struct seed SEEDS[] = {
     { "DIES IRAE", 8, { {2,0,4}, {1,0,4}, {2,0,4}, {0,0,4}, {1,0,4}, {-1,0,4}, {0,0,4}, {0,0,4} } },   /* Gregorian chant */
     { "TOCCATA", 11, { {4,0,1}, {3,0,1}, {4,0,6}, {MR,0,4}, {3,0,1}, {2,0,1}, {1,0,1}, {0,0,1}, {-1,1,4}, {0,0,8}, {MR,0,4} } },   /* Bach, BWV 565 */
     { "FIFTH", 10, { {MR,0,2}, {4,0,2}, {4,0,2}, {4,0,2}, {2,0,8}, {MR,0,2}, {3,0,2}, {3,0,2}, {3,0,2}, {1,0,8} } },   /* Beethoven, Symphony 5 */
     { "MOUNTAIN KING", 13, { {0,0,2}, {1,0,2}, {2,0,2}, {3,0,2}, {4,0,2}, {2,0,2}, {4,0,4},
                              {3,1,2}, {1,0,2}, {3,1,4}, {3,0,2}, {1,-1,2}, {3,0,4} } },   /* Grieg, Peer Gynt */
-    { "FUR ELISE", 18, { {4,0,1}, {3,1,1}, {4,0,1}, {3,1,1}, {4,0,1}, {1,0,1}, {3,0,1}, {2,0,1}, {0,0,3}, {MR,0,1},
-                         {-5,0,1}, {-3,0,1}, {0,0,1}, {1,0,3}, {MR,0,1}, {-3,0,1}, {-1,1,1}, {1,0,7} } },   /* Beethoven, WoO 59 */
-    { "MINUET", 11, { {4,0,4}, {0,0,2}, {1,0,2}, {2,0,2}, {3,0,2}, {4,0,4}, {0,0,4}, {0,0,4}, {5,0,4}, {3,0,2}, {4,0,2} } },   /* Petzold, BWV Anh. 114 */
-    { "GREENSLEEVES", 13, { {0,0,2}, {2,0,4}, {3,0,2}, {4,0,3}, {5,0,1}, {4,0,2}, {3,0,4}, {1,0,2}, {-1,0,3}, {0,0,1},
-                            {1,0,2}, {2,0,4}, {0,0,2} } },   /* traditional */
-    { "GYMNOPEDIE", 10, { {2,0,3}, {4,0,3}, {3,0,3}, {2,0,3}, {-1,0,3}, {-2,0,3}, {-1,0,3}, {0,0,3}, {-3,0,3}, {-5,0,5} } },   /* Satie, 1 */
-    { "BADINERIE", 10, { {0,0,2}, {2,0,1}, {0,0,1}, {-3,0,2}, {0,0,1}, {-3,0,1}, {-5,0,2}, {-3,0,1}, {-5,0,1}, {-7,0,4} } },   /* Bach, BWV 1067 */
-    { "ENTERTAINER", 17, { {1,0,1}, {1,1,1}, {2,0,1}, {7,0,3}, {2,0,1}, {7,0,3}, {2,0,1}, {7,0,7}, {7,0,1}, {8,0,1},
-                           {8,1,1}, {9,0,1}, {7,0,1}, {8,0,1}, {9,0,2}, {6,0,1}, {8,0,2} } },   /* Joplin */
+    { "KYRIE", 6, { {0,0,8}, {4,0,8}, {5,0,4}, {-1,1,8}, {0,0,4}, {MR,0,4} } },   /* Mozart, Requiem K. 626: the fugue's
+                                                                                * subject, its diminished 7th down */
+    { "REGIUM", 14, { {0,0,4}, {2,0,4}, {4,0,4}, {5,0,4}, {-1,1,4}, {MR,0,2}, {4,0,2}, {3,1,2}, {3,0,2}, {2,1,2},
+                      {2,0,2}, {1,0,2}, {1,-1,2}, {0,0,4} } },   /* Bach, the Musical Offering's royal theme, BWV 1079 */
+    { "MACABRE", 8, { {1,0,3}, {5,0,3}, {1,0,2}, {5,0,4}, {MR,0,4}, {4,0,2}, {4,-1,2}, {3,0,4} } },   /* Saint-Saens,
+                                                                * Danse macabre: Death's tritone tuning, falling */
+    { "PRELUDE", 7, { {5,0,4}, {4,0,4}, {0,0,8}, {MR,0,4}, {5,0,2}, {4,0,2}, {-7,0,8} } },   /* Rachmaninoff, Prelude
+                                                                                          * op. 3/2: its three bells */
+    { "FUGUE", 12, { {0,0,4}, {4,0,4}, {2,0,4}, {0,0,4}, {-1,1,4}, {0,0,2}, {1,0,2}, {2,0,6}, {3,0,1}, {2,0,1},
+                     {1,0,2}, {2,0,4} } },   /* Bach, The Art of Fugue, BWV 1080 */
+    { "FUNERAL", 11, { {0,0,4}, {0,0,3}, {0,0,1}, {0,0,4}, {2,0,3}, {1,0,1}, {1,0,3}, {0,0,1}, {0,0,3}, {-1,1,1},
+                       {0,0,4} } },   /* Chopin, Sonata op. 35: the funeral march */
+    { "PASSACAGLIA", 9, { {0,0,4}, {-3,0,4}, {2,0,4}, {-2,0,4}, {-4,0,4}, {1,0,4}, {2,0,4}, {-1,1,4}, {0,0,8} } },   /* Bach,
+                                                                                          * BWV 582: its ground */
 };
 enum { NSEEDS = sizeof SEEDS / sizeof SEEDS[0] };
 /* F7a (Marote, 19 nov: the classics as written cross the break). Four seeds are in three: their bars (in 16ths) and
  * pickup. Each becomes four the arrangers' way: the bar's last note (or rest) takes the beat the bar lacks, so its
  * notes keep their places and the next bar starts on the beat (3/4 into 4/4: 12 -> 16; 3/8, 6/8 in 8ths: 6 -> 8;
  * the Gymnopedie's one note a bar: 3 -> 4). The notes, the seed's identity, stay; the 4/4 seeds stay as written. */
-static const struct { uint8_t bar, pickup; } SEED_METER[NSEEDS] = {
-    { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 },
-    { 6, 2 },    /* FUR ELISE: 3/8, E D# its pickup */
-    { 12, 0 },   /* MINUET: 3/4 */
-    { 6, 2 },    /* GREENSLEEVES: 6/8's halves, A its pickup */
-    { 3, 0 },    /* GYMNOPEDIE: 3/4, a note a bar */
-    { 0, 0 }, { 0, 0 },
+static const struct { uint8_t bar, pickup; } SEED_METER[NSEEDS] = {   /* (27 nov: all in four now; the 3/4 ones went) */
+    { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 },
 };
 static struct seed SEED44[NSEEDS];
 static uint8_t seed_pickup[NSEEDS];
@@ -1508,11 +1565,11 @@ const char *music_seed_name(unsigned i) { return i < NSEEDS ? SEEDS[i].name : "A
 void music_mel_seed(unsigned i) { c_mseed = (uint8_t)(i < NSEEDS ? i : MAUTO); }
 /* each style: its seeds (AUTO), its modes' weights (SEED RIFF LINE ANSWER), its sound */
 static const struct { uint8_t n, seeds[5], w[MMEL_MODES], sound; } MSTY[MSTYLES] = {
-    { 4, { 0, 1, 2, 3 }, { 60, 0, 40, 0 }, MMSOUND_STRING },          /* breakcore */
-    { 3, { 9, 8, 5 }, { 20, 0, 50, 30 }, MMSOUND_BRASS5 },            /* jazz: R1, US3's trumpet; F6e: the bank's BRASS 5 */
-    { 3, { 3, 1, 8 }, { 20, 80, 0, 0 }, MMSOUND_SQUARE },             /* acid */
-    { 4, { 4, 2, 5, 9 }, { 20, 50, 0, 30 }, MMSOUND_FLUTETONE },      /* hip hop: R1, Clint Eastwood's melodica; F6e: FLUTE TONE */
-    { 3, { 7, 6, 4 }, { 30, 0, 0, 70 }, MMSOUND_REED },               /* dub */
+    { 5, { 0, 1, 3, 6, 5 }, { 60, 0, 40, 0 }, MMSOUND_STRING },       /* breakcore (27 nov: + MACABRE, REGIUM) */
+    { 3, { 5, 4, 8 }, { 20, 0, 50, 30 }, MMSOUND_BRASS5 },  /* (27 nov: REGIUM, KYRIE, FUGUE) */            /* jazz: R1, US3's trumpet; F6e: the bank's BRASS 5 */
+    { 4, { 3, 1, 6, 2 }, { 20, 80, 0, 0 }, MMSOUND_SQUARE },          /* acid (27 nov: MACABRE, FIFTH) */
+    { 4, { 7, 9, 2, 4 }, { 20, 50, 0, 30 }, MMSOUND_FLUTETONE },  /* (27 nov: PRELUDE, FUNERAL, FIFTH, KYRIE) */      /* hip hop: R1, Clint Eastwood's melodica; F6e: FLUTE TONE */
+    { 3, { 10, 0, 7 }, { 30, 0, 0, 70 }, MMSOUND_REED },              /* dub (27 nov: PASSACAGLIA, DIES IRAE, PRELUDE) */
 };
 
 /* the lead: one voice, five sounds */
@@ -1653,6 +1710,42 @@ static float lead_render(void)
     if (lead.stage != 3 && lead.gate_left > 0.0f && (lead.gate_left -= 1.0f) <= 0.0f) lead.stage = 3;
     return soft(1.3f * s) * lead.env * lead.vel;
 }
+/* hack 15 (27 nov): in a CHORUS or a DROP the lead doubled an octave up, quietly: a sine following the lead's own
+ * loudness (an envelope of what it plays: any sound, ours or the bank's), ~10 dB under it. A sine, not a second FM
+ * voice: one table read a sample */
+static void lead_octave(float *b, unsigned n)
+{
+    static float ph, env, g, inc;
+    static int at_midi = -1;
+    int sk = form_on ? FORM[base_style][song_var].s[sec_i][0] : -1;
+    float to = (sk == S_CHORUS || sk == S_DROP) && lead.on && !heard_muted[TRK_MELODY] && !c_stress ? 1.0f : 0.0f;
+    if (to == 0.0f && g < 1e-4f) { g = 0.0f; env = 0.0f; return; }
+    int m = lead.midi + 12 + (lead.fmb >= 0 ? (int)lead_patch[FP_TRNSP] - 24 : 0);
+    if (m != at_midi) { at_midi = m; inc = mtof((float)m) * (1.0f / SR); }
+    for (unsigned k = 0; k < n; ++k) {
+        float a = b[k] < 0.0f ? -b[k] : b[k];
+        env += (a - env) * 0.003f;
+        g += (to - g) * 0.0005f;
+        ph += inc; if (ph >= 1.0f) ph -= 1.0f;
+        b[k] += sine(ph) * env * 0.55f * g;
+    }
+    env = dn(env); g = dn(g);
+}
+/* bonus 02 C (27 nov): the riser, noise through a low-pass opening ~300 Hz -> ~5.5 kHz and growing over a drop's
+ * last bar, cut at the drop's silent 8th */
+static float riser_g;
+static void riser_render(float *b, unsigned n)
+{
+    static struct svf f;
+    float r = riser < 0.0f ? 0.0f : riser, to = riser < 0.0f ? 0.0f : 0.04f + 0.22f * r * r;
+    float rate = riser < 0.0f ? 0.01f : 0.0005f;
+    svf_set(&f, g_of(300.0f * fm_exp2f(4.2f * r)), 0.7f);
+    for (unsigned k = 0; k < n; ++k) {
+        riser_g += (to - riser_g) * rate;
+        b[k] += svf_run(&f, nrand()) * riser_g;
+    }
+    riser_g = dn(riser_g);
+}
 
 /* the line: a phrase of the track's own 32 16ths, notes as steps of the key's scale (the chord's tones on the
  * strong beats), made when the phrase starts */
@@ -1719,6 +1812,32 @@ static int lay_seed(const struct seed *sd, int at, int shift, int inv, int aug, 
     }
     return at;
 }
+/* the hook: the seed's first cell, to its first breath (a note of a beat or more, a rest) after two notes, six at
+ * most. (27 nov, Marote: the seeds "muy pegadas a los temas originales": the chorus states the cell, not the theme) */
+static int hook_n(const struct seed *sd)
+{
+    int n = 0;
+    for (int i = 0; i < sd->n && n < 6; ++i) {
+        if (sd->m[i].deg == MR) { if (n >= 2) break; continue; }
+        n = i + 1;
+        if (n >= 2 && (sd->m[i].dur >= 4 || (i + 1 < sd->n && sd->m[i + 1].deg == MR))) break;
+    }
+    return n < 2 ? 2 : n;
+}
+/* hack 17: a grace note, a 16th a scale step under a long note on the beat, where nothing sounds before it */
+static void mel_grace(int st)
+{
+    static const uint8_t PCT[MSTYLES] = { 15, 35, 10, 30, 25 };
+    int busy = -1;   /* the 16th the last note sounds to */
+    for (int v = 0; v < 32; ++v) {
+        if (!mseq[v].on) continue;
+        if (v >= 1 && v % 4 == 0 && mseq[v].len >= 4 && mseq[v].deg != MR && busy < v - 1 && rnd(100) < PCT[st]) {
+            put(v - 1, mseq[v].deg - 1, 0, 1, 0.55f);
+            busy = v - 1;
+        }
+        if (v + mseq[v].len - 1 > busy) busy = v + mseq[v].len - 1;
+    }
+}
 static void make_riff(const struct seed *sd)   /* a bar's hook from a seed's start: its notes, quick */
 {
     float e = energy();
@@ -1761,13 +1880,24 @@ static void mel_plan(void)   /* the melody track's own phrase starts */
     const struct seed *sd = &SEED44[mel_seed_now];   /* (F7a: in four) */
     int answer = m_phrase & 1u;
     ++m_phrase;
-    if (form_on && sect_k == S_INTRO) { put(0, sd->m[0].deg == MR ? 0 : sd->m[0].deg, 0, 28, 0.6f); return; }
+    if (form_on && sect_k == S_INTRO) {   /* hack 03: silent first, then two of the hook's notes, the hook at its end */
+        uint32_t fb = feel[TRK_BREAK] ? feel[TRK_BREAK] : 2u;
+        uint32_t done = bpos - sec_start, left = sec_start + sec_len > bpos ? (sec_start + sec_len - bpos) / fb : 0;
+        if (left <= 32u) lay_seed(sd, 0, 0, 0, 1, hook_n(sd), MR);
+        else if (done * 2u >= sec_len) { lay_seed(sd, 8, 0, 0, 1, 2, MR); lay_seed(sd, 24, 0, 0, 1, 2, MR); }
+        return;
+    }
     switch (mel_mode_now) {
     case MMEL_SEED:
         if (form_on && sect_k == S_BREAKDOWN) lay_seed(sd, 0, 0, 0, 2, answer ? sd->n : (sd->n + 1) / 2, answer ? 0 : MR);   /* slow */
         else if (form_on && sect_k == S_BRIDGE) lay_seed(sd, 0, answer ? -1 : 1, 1, 1, sd->n, MR);                          /* developed */
         else if (form_on && sect_k == S_PRE) lay_seed(sd, 0, (int)(m_phrase % 4u), 0, 1, sd->n, MR);                      /* rising */
         else if (form_on && sect_k == S_VERSE) { lay_seed(sd, 4, 0, 0, 1, 3, MR); if (answer) lay_seed(sd, 20, -1, 0, 1, 3, 0); }
+        else if (form_on && (sect_k == S_CHORUS || sect_k == S_DROP)) {   /* hack 12: the hook three times, the 4th other */
+            int q = (int)((m_phrase - 1u) % 4u), h = hook_n(sd);
+            if (q < 3) { int at = lay_seed(sd, 0, 0, 0, 1, h, MR); if (at <= 16) lay_seed(sd, 16, 0, 0, 1, h, MR); }
+            else { int at = lay_seed(sd, 0, 0, 0, 1, h, MR); lay_seed(sd, at <= 16 ? 16 : at, rnd(2) ? 2 : -1, 0, 1, h, 0); }
+        }
         else if (!answer) lay_seed(sd, 0, 0, 0, 1, sd->n, 4);   /* the statement, open on the fifth */
         else {   /* the answer: the seed again, a step down or turned over, home on the tonic */
             int how = (int)rnd(3);
@@ -1801,6 +1931,7 @@ static void mel_plan(void)   /* the melody track's own phrase starts */
         break;
     }
     }
+    if (mel_mode_now != MMEL_RIFF) mel_grace(st);
 }
 /* F5b, the melody's expression (Marote, 18 nov): not noise but the phrase, as a player shapes it. From KTH's
  * performance rules (Friberg: melodic and harmonic charge, phrase arch, duration contrast, high loud, faster uphill,
@@ -2052,6 +2183,7 @@ static void section_enter(int i)
     uint32_t plen, bars;
     int up = trans_up || trans_drop;
     sec_i = (uint8_t)i;
+    hush = 0;
     k = sect();
     if (c_prog == MAUTO) prog_ix = sec_prog[F->s[i][2]];
     next_prog_ix = prog_ix;
@@ -2067,7 +2199,7 @@ static void section_enter(int i)
     /* its tracks: the form's own mutes (yours stay yours); an intro has the bass or the pad */
     for (int t = 0; t < TRACKS; ++t) { form_mute[t] = 0; form_override[t] = 0; }
     if (!(k->play & PL_BREAK) && c_form == 2) form_mute[TRK_BREAK] = 1;
-    if (F->s[i][0] == S_INTRO) form_mute[rnd(2) ? TRK_BASS : TRK_HARMONY] = 1;
+    if (F->s[i][0] == S_INTRO) form_mute[TRK_BASS] = 1;   /* (27 nov) the bass comes in at the intro's half (form_step) */
     b_left = 0;                                     /* the bass picks its line again */
     harmony_section();
     if (up && !heard_muted[TRK_HARMONY] && !form_mute[TRK_HARMONY])   /* the downbeat after a rise: a chord struck */
@@ -2105,6 +2237,18 @@ static void form_step(void)   /* each 16th of the break, the form playing */
         fill_asked = 1;
     }
     fbright = trans_down && left <= 32u ? 0.3f + 0.7f * (float)left / 32.0f : 1.0f;
+    {   /* 27 nov, the beatmaking hacks (docs: referencias/50-hacks):
+         * hacks 08 / bonus 02 A: a PRE into more closes the harmony's filter over its last 4 bars (open at the arrival);
+         * bonus 02 C: a riser (noise, its low-pass opening) over a drop's silent last bar;
+         * hack 06 / bonus 01 #10: a drop's last 8th silent, the break too (when the form plays it);
+         * hack 03: an intro's bass comes in at its half */
+        const struct sect_kind *now = sect(), *next = &SECT[FORM[base_style][song_var].s[sect_next_i()][0]];
+        if (now == &SECT[S_PRE] && next->e0 > now->e1 - 0.1f && left <= 64u) fbright = 0.3f + 0.7f * (float)left / 64.0f;
+        riser = trans_drop && left <= 16u && left > 2u ? (float)(16u - left) / 14.0f : -1.0f;
+        hush = trans_drop && left <= 2u;
+        if (hush && c_form == 2 && !form_override[TRK_BREAK]) form_mute[TRK_BREAK] = 1;
+        if (now == &SECT[S_INTRO] && (bpos - sec_start) * 2u >= sec_len) form_mute[TRK_BASS] = 0;
+    }
     if (left == 2u && trans_up && !heard_muted[TRK_BASS] && !form_mute[TRK_BASS] && bmode != MBASS_KICK) {
         uint32_t ahead = 2u;   /* the bass's push: a half step under the next root, sliding in */
         bass_play(bass_root(chord_ahead(ahead)) - 1, 2.0f * sps, 0, 1, 1.0f);
@@ -2116,6 +2260,7 @@ static int form_hole(int t)   /* the harmony's hole before a rise (half a bar), 
     if (!form_on || !(trans_up || trans_drop)) return 0;
     left = (sec_start + sec_len - bpos) / feel[TRK_BREAK];
     if (trans_drop) return left <= 16u;
+    if (t == TRK_BASS && sect() == &SECT[S_PRE] && left <= 32u) return 1;   /* hack 04: the PRE's last 2 bars without bass */
     return (t == TRK_HARMONY || t == TRK_MELODY) && left <= 8u;
 }
 
@@ -2228,7 +2373,7 @@ static void on_step(int step, uint32_t at)
     if (form_on && !song_req) form_step();
     if (bpos - cyc_start >= prog_len(P(), cyc_speed)) cycle_start();
     {
-        const struct chord *c = chord_in(P(), bpos - cyc_start, cyc_speed);
+        const struct chord *c = chord_play(P(), &STYLE[base_style].p[next_prog_ix], bpos - cyc_start, cyc_speed, rh_now);
         if (c != cur_chord) {
             cur_chord = c;
             rhy_lift(c);
@@ -2692,6 +2837,8 @@ static void render_chunk(int32_t *lr, unsigned n)
         }
         for (unsigned k = i; k < j; ++k) buf_bass[k] = bass_render() * 0.55f;
         for (unsigned k = i; k < j; ++k) buf_mel[k] = lead_render() * 0.32f;
+        lead_octave(buf_mel + i, j - i);
+        if (riser >= 0.0f || riser_g > 1e-4f) riser_render(buf_mel + i, j - i);
         {   /* R3: the harmony 3 dB under the lead while it sounds (VNL-1), gliding ~45 ms */
             static float h_duck = 1.0f;
             float to = lead_midi_now() >= 0 && lvl[TRK_MELODY] > 0.0f && !c_stress ? 0.708f : 1.0f;
@@ -2702,6 +2849,16 @@ static void render_chunk(int32_t *lr, unsigned n)
                 h_duck += (to - h_duck) * 0.0005f;
                 buf_harm[2 * k] = l * h_duck;
                 buf_harm[2 * k + 1] = r * h_duck;
+            }
+            if (track_style(TRK_HARMONY) == MSTYLE_HIPHOP && !c_stress) {   /* hack 46: HIP HOP's harmony lo-fi, gently: */
+                static float hl, hr;                                         /* half the rate held, 10 bits */
+                static unsigned hc;
+                for (unsigned k = i; k < j; ++k) {
+                    if (!(hc++ & 1u)) { hl = (float)(int)(buf_harm[2 * k] * 512.0f) * (1.0f / 512.0f);
+                                        hr = (float)(int)(buf_harm[2 * k + 1] * 512.0f) * (1.0f / 512.0f); }
+                    buf_harm[2 * k] = 0.6f * buf_harm[2 * k] + 0.4f * hl;
+                    buf_harm[2 * k + 1] = 0.6f * buf_harm[2 * k + 1] + 0.4f * hr;
+                }
             }
         }
         i = j;
@@ -2725,6 +2882,7 @@ static void render_chunk(int32_t *lr, unsigned n)
     float dec = (float)fx_of(c_rdecay, FXS[bs].decay) * (1.0f / 127.0f);
     float rg = spring ? 0.5f + 0.42f * dec : 0.70f + 0.27f * dec;
     float ret = (float)fx_of(c_fxret, FXS[bs].ret) * (1.0f / 96.0f);
+    if (hush) ret = 0.0f;   /* hack 06: the drop's silent 8th really silent, no echo or reverb tail in it */
     float se[TRACKS], sr_[TRACKS], ch[TRACKS], pl[TRACKS], pr[TRACKS];
     for (int t = 0; t < TRACKS; ++t) {
         int ts = track_style(t);

@@ -360,8 +360,9 @@ Sonidos propios: ORGAN, SAW, EPIANO, CLAVI (clavinet), HARPSI (clavecín), GUITA
 | K4 VIBRATO | Hace temblar la nota. |
 
 **SEL + PRESET** elige la **semilla**: melodías clásicas conocidas, adaptadas al ritmo del break. Son DIES IRAE,
-TOCCATA, FIFTH (la Quinta de Beethoven), MOUNTAIN KING, FUR ELISE, MINUET, GREENSLEEVES, GYMNOPEDIE, BADINERIE y
-ENTERTAINER. Si reconocés una, ¡es esa! No suena idéntica porque se va transformando.
+TOCCATA, FIFTH (la Quinta de Beethoven), MOUNTAIN KING, KYRIE (el Requiem de Mozart), REGIUM (Bach), MACABRE
+(la Danza macabra), PRELUDE (Rachmaninov), FUGUE (Bach), FUNERAL (la marcha fúnebre de Chopin) y PASSACAGLIA
+(Bach). Si reconocés una, ¡es esa! No suena idéntica porque se va transformando.
 
 Sonidos propios: SAW, SQUARE, FM BELL (campana), REED (lengüeta), STRING, FLUTE, VIBES, PLUCK (pulsado), BRASS.
 Después, 38 voces del banco y FLUTE TONE.

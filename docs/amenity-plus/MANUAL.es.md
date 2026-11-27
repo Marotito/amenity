@@ -155,11 +155,39 @@ Swing y humanize AUTO por estilo:
 | **HARMONY** | SKANK (contratiempo), JAZZ (comping), MIX, STABS, PAD, MIX+PAD. |
 | **MELODY** | SEED (desarrolla una semilla), RIFF (motivo corto repetido), LINE (línea continua), ANSWER (pregunta y respuesta). |
 
-**Semillas de la melodía** (dominio público, reescritas en 4/4 para que encajen con el break):
-DIES IRAE, TOCCATA, FIFTH, MOUNTAIN KING, FUR ELISE, MINUET, GREENSLEEVES, GYMNOPEDIE, BADINERIE, ENTERTAINER.
+**Semillas de la melodía** (dominio público, en 4/4; dev28: las oscuras y raras en lugar de las de cajita de música):
+
+| Semilla | Origen | Estilos (AUTO) |
+|---|---|---|
+| DIES IRAE | canto gregoriano | BREAKCORE, DUB |
+| TOCCATA | Bach, Toccata BWV 565 | BREAKCORE, ACID |
+| FIFTH | Beethoven, Quinta sinfonía | ACID, HIP HOP |
+| MOUNTAIN KING | Grieg, Peer Gynt | BREAKCORE, ACID |
+| KYRIE | Mozart, Requiem: el sujeto de la fuga, con su séptima disminuida | JAZZ, HIP HOP |
+| REGIUM | Bach, el tema real de la Ofrenda musical (cromático) | BREAKCORE, JAZZ |
+| MACABRE | Saint-Saëns, Danza macabra: el tritono de la Muerte | BREAKCORE, ACID |
+| PRELUDE | Rachmaninov, Preludio op. 3/2: las tres campanas | HIP HOP, DUB |
+| FUGUE | Bach, El arte de la fuga | JAZZ |
+| FUNERAL | Chopin, la marcha fúnebre | HIP HOP |
+| PASSACAGLIA | Bach, Passacaglia BWV 582 | DUB |
 
 La melodía desarrolla la semilla según la sección: respuesta, secuencia, inversión, aumentación en el breakdown.
+En el estribillo y el DROP no toca el tema entero sino su **gancho**, la primera célula: tres veces igual y la
+cuarta con otro final. A veces una nota larga en el tiempo lleva antes un **adorno** de una semicorchea.
 Las notas fuertes caen en notas del acorde o en tensiones, y las notas largas evitan la caja del break.
+
+**Transiciones de la forma** (dev28, de los hacks de beatmaking):
+
+- **Intro:** la armonía toca su ritmo, el bajo entra en la mitad y la melodía adelanta dos notas del gancho;
+  el último compás de la intro muestra el gancho.
+- **PRE:** el filtro de la armonía se cierra en sus últimos 4 compases y se abre de golpe al llegar; los últimos
+  2 compases van sin bajo.
+- **Antes de un DROP:** el último compás sin bajo, armonía ni melodía, con un **riser** de ruido que sube; el
+  último 1/8 en silencio total, sin colas de eco ni reverb (con FORM en +BRK, el break también calla).
+- **Estribillo y DROP:** la melodía doblada una octava arriba, suave.
+- **Armonía:** a veces un acorde largo abre en sus4 y resuelve, un IV mayor pasa a iv menor, o la vuelta termina
+  en la dominante del acorde que sigue.
+- **HIP HOP:** la armonía con un poco de lo-fi (media frecuencia, 10 bits).
 
 ---
 
@@ -174,8 +202,8 @@ PRESET recorre primero los sonidos propios, después las voces del **banco DX7 d
 | **HARMONY** | ORGAN, SAW, EPIANO, CLAVI, HARPSI, GUITAR, BRASS | 56 voces + DRAWBAR, STRING PAD, ORCH HIT |
 | **MELODY** | SAW, SQUARE, FM BELL, REED, STRING, FLUTE, VIBES, PLUCK, BRASS | 38 voces + FLUTE TONE |
 
-**Voces libres** (dev27): ROUND BASS viene de SLOOP/Felucca (GPL-3.0); FLUTE TONE, DRAWBAR, STRING PAD y
-TREM BELL, del banco propio de OpenDX7 (MIT); ORCH HIT es nuestro, un orchestra hit armado desde cero. VIBES
+**Voces libres** (dev27): ROUND BASS viene de SLOOP/Felucca (GPL-3.0); FLUTE TONE (una octava arriba), DRAWBAR,
+STRING PAD y TREM BELL, del banco propio de OpenDX7 (MIT); ORCH HIT es nuestro, un orchestra hit armado desde cero. VIBES
 toca TREM BELL (el FM-1 no tiene vibráfono). Ninguna voz de los cartuchos de Yamaha está en el firmware.
 
 Los sonidos FM usan el motor DX7 (msfa/Dexed, en el port de Felucca). Hay hasta 8 voces FM a la vez: 3 del pad,

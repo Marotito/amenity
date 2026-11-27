@@ -2,6 +2,21 @@
 
 Versiones de prueba `2.0.1-devN` de la rama `amenity-plus`. Las que pasaron por el aparato están marcadas con ✔.
 
+## dev28 (27 nov 2026) · hacks de beatmaking y semillas oscuras
+- **Transiciones** (de los 50 hacks): intro con el gancho y sin notas largas (la armonía en su ritmo, el bajo desde
+  la mitad, dos notas del gancho); filtro que se cierra en los últimos 4 compases del PRE y sin bajo en los últimos
+  2; antes de un DROP, riser de ruido en el compás mudo y el último 1/8 en silencio total (sin colas de efectos; el
+  break también, con FORM en +BRK); melodía doblada a la octava en estribillo y DROP.
+- **Melodía:** el estribillo y el DROP repiten el gancho (la primera célula de la semilla) tres veces y cambian el
+  final la cuarta; adornos de una semicorchea antes de notas largas.
+- **Armonía:** sus4 que resuelve, iv prestado y dominante secundaria al final de la vuelta, según el estilo; lo-fi
+  suave en la armonía de HIP HOP.
+- **Semillas:** salen FUR ELISE, MINUET, GREENSLEEVES, GYMNOPEDIE, BADINERIE y ENTERTAINER (sonaban a cajita de
+  música); entran KYRIE, REGIUM, MACABRE, PRELUDE, FUGUE, FUNERAL y PASSACAGLIA. Un slot guardado con una semilla
+  elegida a mano puede cargar otra.
+- **Sonidos:** ORCH HIT menos estridente y una octava más abajo; FLUTE TONE una octava arriba. Los stabs arrancan
+  siempre en el 1 y van en corcheas.
+
 ## dev27 (27 nov 2026) · voces elegidas de oído
 - **Banco de voces libres:** seis voces FM que se pueden publicar, junto al banco de fábrica. ROUND BASS (de
   SLOOP/Felucca, GPL-3.0), FLUTE TONE, DRAWBAR, STRING PAD y TREM BELL (de OpenDX7, MIT) y ORCH HIT, nuestro:

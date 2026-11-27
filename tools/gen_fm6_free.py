@@ -10,7 +10,8 @@ Every voice is a packed 128-byte DX7 record (OP6 first, the name in its last ten
   Copyright (C) 2026 Leo Kuroshita, Hugelton Instruments), GPL-3.0-only. Its own patch, no factory ROM data.
 - FLUTE TONE, DRAWBAR, STRING PAD, TREM BELL: OpenDX7's built-in bank (js/dx7-patch.js of
   github.com/keithadler/opendx7, Copyright (c) 2026 Keith Adler), MIT; "original clean-room designs (not copies
-  of DX7 ROM patches)". Renamed here (Flute Tone, Drawbar Organ, String Pad, Tremolo Bell), the values as they are.
+  of DX7 ROM patches)". Renamed here (Flute Tone, Drawbar Organ, String Pad, Tremolo Bell); FLUTE TONE transposed
+  an octave up, the other values as they are.
 - ORCH HIT: ours (Marote's stab, 27 nov 2026): an orchestra hit built from the idea (a brass blat, strings an
   octave up, a low thump with a noisy edge, the pitch falling into the note), not from any cartridge's values.
 
@@ -94,12 +95,15 @@ def voice(name, alg, ops, fb=0, pr=(99, 99, 99, 99), pl=(50, 50, 50, 50), lfo=(3
 # fast; the pitch starts a little high and falls in 20-odd ms.
 ORCH_HIT = voice("ORCH HIT", 5, [
     op(r=(99, 45, 30, 55), l=(99, 85, 70, 0), out=99, fc=1, vel=2),          # 1: the brass
-    op(r=(99, 50, 35, 63), l=(99, 85, 60, 0), out=99, fc=1, vel=3),          # 2: its blat, 1:1
-    op(r=(95, 45, 30, 55), l=(99, 85, 70, 0), out=92, fc=2, det=10, vel=1),  # 3: the strings, an octave up, wide
-    op(r=(99, 50, 35, 63), l=(99, 85, 60, 0), out=97, fc=2, det=4),          # 4: their bow
+    op(r=(99, 50, 35, 63), l=(99, 85, 60, 0), out=88, fc=1, vel=3),          # 2: its blat, 1:1
+    op(r=(95, 45, 30, 55), l=(99, 85, 70, 0), out=88, fc=2, det=10, vel=1),  # 3: the strings, an octave up, wide
+    op(r=(99, 50, 35, 63), l=(99, 85, 60, 0), out=84, fc=2, det=4),          # 4: their bow
     op(r=(99, 60, 40, 55), l=(99, 40, 0, 0), out=95, fc=0, vel=2),           # 5: the thump, an octave down
-    op(r=(99, 75, 50, 70), l=(99, 20, 0, 0), out=92, fc=3, ff=50)],          # 6: its edge (feedback 7)
-    fb=7, pr=(99, 70, 99, 99), pl=(56, 50, 50, 50))
+    op(r=(99, 75, 50, 70), l=(99, 20, 0, 0), out=80, fc=3, ff=50)],          # 6: its edge (feedback 5)
+    fb=5, pr=(99, 70, 99, 99), pl=(56, 50, 50, 50))   # (27 nov: "muy estridente": the blat, the bow, the edge down)
+
+# FLUTE TONE an octave up (Marote, 27 nov): its transpose C3 -> C4 (byte 117: 24 -> 36)
+FLUTE_TONE[117] = 36
 
 VOICES = [("ROUND BASS", ROUND_BASS), ("FLUTE TONE", FLUTE_TONE), ("DRAWBAR", DRAWBAR), ("STRING PAD", STRING_PAD),
           ("TREM BELL", TREM_BELL), ("ORCH HIT", ORCH_HIT)]
