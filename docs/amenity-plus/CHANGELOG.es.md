@@ -2,6 +2,17 @@
 
 Versiones de prueba `2.0.1-devN` de la rama `amenity-plus`. Las que pasaron por el aparato están marcadas con ✔.
 
+## dev27 (27 nov 2026) · voces elegidas de oído
+- **Banco de voces libres:** seis voces FM que se pueden publicar, junto al banco de fábrica. ROUND BASS (de
+  SLOOP/Felucca, GPL-3.0), FLUTE TONE, DRAWBAR, STRING PAD y TREM BELL (de OpenDX7, MIT) y ORCH HIT, nuestro:
+  un golpe de orquesta armado desde cero. Ninguna voz de Yamaha. Se generan con `tools/gen_fm6_free.py`.
+- **Sonidos AUTO** (elegidos por Marote en la página de audición): JAZZ con ROUND BASS, PIANO 8 y BRASS 5;
+  HIP HOP con FLUTE TONE y el pad STRING PAD; DUB con ROUND BASS y DRAWBAR (skank y bubble). VIBES toca TREM
+  BELL. Los stabs que siguen a un BUILD (BREAKCORE y ACID) suenan en ORCH HIT.
+- **CPU:** el bajo y la melodía de JAZZ y DUB pasan a ser FM. En el simulador, el costo FM medio sube (JAZZ
+  25 → 33, DUB 5 → 15) y el pico de JAZZ llega a 54 de 56; el tiempo de render no sube. El gobernador recorta la
+  armonía si hace falta. Medir EDIT+GLO en el aparato.
+
 ## dev26 (24 nov 2026) · recetas por estilo, R1–R3 y sonidos
 - **Cada estilo con una referencia:** Venetian Snares, US3, The Prodigy, Gorillaz y High Tone. Progresiones nuevas
   CANTALOUPE (JAZZ), CLINT y PUENTE (HIP HOP) y ORIENTE (DUB); salen DESCENT, ROCK, MIXO e I-IV. Un slot guardado

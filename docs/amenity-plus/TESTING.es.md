@@ -322,7 +322,7 @@ Las tres pistas se manejan igual:
 | K3 RESO | Agrega un silbido o chirrido (el del acid). |
 | K4 SLIDE | Las notas se deslizan de una a otra. |
 
-Sonidos propios: SUB, ACID, REESE, FINGER, FM BASS, DUB. Después, 16 voces del banco.
+Sonidos propios: SUB, ACID, REESE, FINGER, FM BASS, DUB. Después, 16 voces del banco y ROUND BASS.
 
 **HARMONY (acordes)**
 
@@ -342,7 +342,7 @@ Sonidos propios: SUB, ACID, REESE, FINGER, FM BASS, DUB. Después, 16 voces del 
 | K4 DECAY | Cuánto dura cada golpe. |
 
 Sonidos propios: ORGAN, SAW, EPIANO, CLAVI (clavinet), HARPSI (clavecín), GUITAR, BRASS (vientos). Después,
-56 voces del banco.
+56 voces del banco y DRAWBAR, STRING PAD, ORCH HIT (golpe de orquesta).
 
 **MELODY (melodía)**
 
@@ -364,7 +364,7 @@ TOCCATA, FIFTH (la Quinta de Beethoven), MOUNTAIN KING, FUR ELISE, MINUET, GREEN
 ENTERTAINER. Si reconocés una, ¡es esa! No suena idéntica porque se va transformando.
 
 Sonidos propios: SAW, SQUARE, FM BELL (campana), REED (lengüeta), STRING, FLUTE, VIBES, PLUCK (pulsado), BRASS.
-Después, 38 voces del banco.
+Después, 38 voces del banco y FLUTE TONE.
 
 - [ ] En cada pista probé todos los modos con ALGO.
 - [ ] En cada pista recorrí los sonidos con PRESET, incluidas varias voces del banco.

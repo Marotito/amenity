@@ -25,6 +25,10 @@
 #include "fm6_tables.h"    /* F6d: the FM6 core's tables (tools/gen_fm6_tables.py) */
 #include "fm6_core.h"      /* F6d: msfa (Dexed's 6-operator FM), Felucca's integer C port, Apache-2.0 */
 #include "fm6_factory.h"   /* F6d: M-VAVE's factory DX7 bank, 128 voices, Apache-2.0 */
+#include "fm6_free.h"      /* F6e: the free voices (tools/gen_fm6_free.py): SLOOP's (GPL), OpenDX7's (MIT), ours */
+/* a voice by its number: the factory bank's 0..127, then the free bank's */
+#define FREE(k) (128 + (k))
+static inline const uint8_t *fm6_voice(int b) { return b < 128 ? FM6_BANK[b] : FM6_FREE[b - 128]; }
 
 #define SR 44100.0f
 
@@ -170,7 +174,8 @@ static const struct style STYLE[MSTYLES] = {
         { "CANTALOUPE", 4, { {0,Q_MIN,S_DOR,16,"i7"}, {8,Q_DOM,S_LYDDOM,16,"bVI7"}, {9,Q_MIN,S_DOR,16,"vi7"}, {0,Q_MIN,S_DOR,16,"i7"} } },
         { "BLUES 12", 7, { {0,Q_MIN,S_DOR,16,"i7"}, {5,Q_MIN,S_DOR,8,"iv7"}, {0,Q_MIN,S_DOR,8,"i7"}, {8,Q_DOM,S_LYD,4,"VI7"},
                            {7,Q_DOM,S_PHRDOM,4,"V7"}, {0,Q_MIN,S_DOR,4,"i7"}, {7,Q_DOM,S_PHRDOM,4,"V7"} } } },
-      { 0, 15, 0, 0, 60, 0, 25 }, MTIMBRE_UPRIGHT, M_JAZZ, 20, MHSOUND_BANK + 1, 0,   /* PIANO 2: Hancock's acoustic (its decay) */
+      /* F6e (Marote, 27 nov): SLOOP's ROUND BASS for the upright, PIANO 8 for the comping (nearest the DX7's Rhodes) */
+      { 0, 15, 0, 0, 60, 0, 25 }, MTIMBRE_ROUND, M_JAZZ, 20, MHSOUND_BANK + 7, 0,
       2, MAUTO, MAUTO, MAUTO },
     /* R1: The Prodigy's (Out of Space: 148 BPM, D flat minor, eight bars of strings, booms of an 808 for its bass) */
     { "ACID", 140.0f, {
@@ -196,7 +201,8 @@ static const struct style STYLE[MSTYLES] = {
         { "I-VII", 2, { {0,Q_MIN,S_AEO,8,"i"}, {10,Q_MAJ,S_MIX,8,"VII"} } },
         { "ORIENTE", 2, { {0,Q_MAJ,S_PHRDOM,12,"I"}, {1,Q_MAJ,S_LYD2,4,"bII"} } },
         { "ROOTS", 4, { {0,Q_MAJ,S_ION,4,"I"}, {5,Q_MAJ,S_LYD,4,"IV"}, {7,Q_DOM,S_MIX,4,"V"}, {5,Q_MAJ,S_LYD,4,"IV"} } } },
-      { 0, 15, 25, 0, 0, 60, 0 }, MTIMBRE_DUB, B(MD_A) | B(MD_B) | B(MD_C), 15, MHSOUND_GUITAR, 0,
+      /* F6e (Marote, 27 nov): ROUND BASS, and OpenDX7's DRAWBAR skanks and bubbles */
+      { 0, 15, 25, 0, 0, 60, 0 }, MTIMBRE_ROUND, B(MD_A) | B(MD_B) | B(MD_C), 15, MHSOUND_DRAWBAR, 0,
       1, MAUTO, MAUTO, MAUTO },
 };
 const char *music_style_name(unsigned s) { return s < MSTYLES ? STYLE[s].name : "BASE"; }
@@ -683,21 +689,23 @@ static uint8_t rhy_patch[FP_SIZE + 1], pad_patch[FP_SIZE + 1], lead_patch[FP_SIZ
 static uint8_t pad_bank = 0xFF;
 /* the pad (F6d-2): a voice of the bank by the harmony's style: strings for breakcore and dub, pads for the rest.
  * R1 sounds: acid's STRING 5 (Out of Space's eight bars of strings; 100 ms of attack, the bank's quickest string) */
-static const uint8_t PAD_BANK[MSTYLES] = { 66, 3, 82, 11, 70 };
+/* F6e (Marote, 27 nov): hip hop's, OpenDX7's STRING PAD */
+static const uint8_t PAD_BANK[MSTYLES] = { 66, 3, 82, FREE(FREE_STRING_PAD), 70 };
 /* the bass's: our six (FM BASS plays BASS 1), then BASS 1..8, SYN BASS 1..8 */
-static const uint8_t BBANK[] = { 34, 38, 42, 46, 50, 54, 58, 62,  35, 39, 43, 47, 51, 55, 59, 63 };
+static const uint8_t BBANK[] = { 34, 38, 42, 46, 50, 54, 58, 62,  35, 39, 43, 47, 51, 55, 59, 63,  FREE(FREE_ROUND_BASS) };
 static int bbank_of(int snd) { return snd == MTIMBRE_FM ? 34 : snd >= MTIMBRE_BANK && snd < MTIMBRE_BANK + (int)sizeof BBANK ? BBANK[snd - MTIMBRE_BANK] : -1; }
 /* the melody's: our nine (FM BELL plays TUB BELLS, VIBES STEEL DRUM: the bank has no vibraphone), then SYN LEAD,
  * WOODWIND, BRASS, VOICE 1..8, and six of its tuned percussion */
 static const uint8_t MBANK[] = { 2, 6, 10, 14, 18, 22, 26, 30,  65, 69, 73, 77, 81, 85, 89, 93,
                                  64, 68, 72, 76, 80, 84, 88, 92,  67, 71, 75, 79, 83, 87, 91, 95,
-                                 117, 120, 113, 112, 101, 105 };
-static int mbank_of(int snd) { return snd == MMSOUND_FM ? 120 : snd == MMSOUND_VIBES ? 113 :
+                                 117, 120, 113, 112, 101, 105,  FREE(FREE_FLUTE_TONE) };
+/* F6e: VIBES plays OpenDX7's TREM BELL (Marote, 27 nov: the bank's STEEL DRUM out) */
+static int mbank_of(int snd) { return snd == MMSOUND_FM ? 120 : snd == MMSOUND_VIBES ? FREE(FREE_TREM_BELL) :
                                       snd >= MMSOUND_BANK && snd < MMSOUND_BANK + (int)sizeof MBANK ? MBANK[snd - MMSOUND_BANK] : -1; }
 static const char *bank_name(int b)
 {
     int n = 0;
-    for (int i = 0; i < 10; ++i) hs_name[n++] = (char)(FM6_BANK[b][118 + i] & 0x7F);
+    for (int i = 0; i < 10; ++i) hs_name[n++] = (char)(fm6_voice(b)[118 + i] & 0x7F);
     while (n > 0 && hs_name[n - 1] == ' ') --n;
     hs_name[n] = 0;
     for (int i = 0; i < n; ++i) if (hs_name[i] >= 'a' && hs_name[i] <= 'z') hs_name[i] = (char)(hs_name[i] - 32);
@@ -722,7 +730,7 @@ const char *music_mel_sound_name(unsigned snd)
 static const uint8_t HBANK[] = {
     0, 4, 8, 12, 16, 20, 24, 28,  1, 5, 9, 13, 17, 21, 25, 29,  32, 36, 40, 44, 48, 52, 56, 60,
     33, 37, 41, 45, 49, 53, 57, 61,  64, 68, 72, 76, 80, 84, 88, 92,  66, 70, 74, 78, 82, 86, 90, 94,
-    3, 7, 11, 15, 19, 23, 27, 31 };
+    3, 7, 11, 15, 19, 23, 27, 31,  FREE(FREE_DRAWBAR), FREE(FREE_STRING_PAD), FREE(FREE_ORCH_HIT) };
 enum { HS_OURS = MHSOUND_BANK };
 static int hbank_of(int snd) { return snd == MHSOUND_EPIANO ? 0 : snd >= HS_OURS && snd < HS_OURS + (int)sizeof HBANK ? HBANK[snd - HS_OURS] : -1; }
 const char *music_harm_sound_name(unsigned snd)
@@ -1166,9 +1174,10 @@ set:
     {   /* the sound the figure is played on (F6b); dub in AUTO: the guitar chops the skank, the organ bubbles */
         int snd = harm_sound_now;
         if (c_hsound == MAUTO && snd == MHSOUND_GUITAR && md == MD_C) snd = MHSOUND_ORGAN;
+        if (c_hsound == MAUTO && md == MD_STABS) snd = MHSOUND_HIT;   /* F6e (Marote, 27 nov): the stabs on our ORCH HIT */
         int bk = hbank_of(snd);
         if (bk >= 0) {   /* F6d: a voice of the bank; its own envelopes shape it (the layer's: open, a long release) */
-            fm6_unpack(FM6_BANK[bk], rhy_patch);
+            fm6_unpack(fm6_voice(bk), rhy_patch);
             layer_shape(&rhy, T_FM6, 0.3f, 50, 1.0f, 6000, 0, 0, 1.0f, 0.4f);
             snd = -1;
         }
@@ -1201,12 +1210,12 @@ static void harmony_phrase(void)   /* the harmony track's own phrase starts */
         rhythm_on = 0;
         pad_on = 1;
         rhythm_set(R_STABS); rhy.sus = 0.5f;
-        fm6_unpack(FM6_BANK[STRESS_PATCH], rhy_patch);   /* the dearest: every operator sounding, held */
+        fm6_unpack(fm6_voice(STRESS_PATCH), rhy_patch);   /* the dearest: every operator sounding, held */
         layer_shape(&rhy, T_FM6, 0.3f, 50, 1.0f, 6000, 0, 0, 1.0f, 0.5f);
         for (int v = 0; v < 3; ++v) rhy.v[v].kind = 0;
         layer_chord(&rhy, cur_chord, TRIAD, 1, 1.0f, 0, 1, 0.0f);
         if (pad_bank != STRESS_PATCH) {   /* the pad too (it kept the style's, some of its operators below the floor) */
-            fm6_unpack(FM6_BANK[STRESS_PATCH], pad_patch); pad_bank = STRESS_PATCH;
+            fm6_unpack(fm6_voice(STRESS_PATCH), pad_patch); pad_bank = STRESS_PATCH;
             for (int v = 0; v < 3; ++v) pad.v[v].kind = 0;
             layer_chord(&pad, cur_chord, COLOUR, 0, 1.0f, 0, 0, 0.0f);
         }
@@ -1223,7 +1232,7 @@ static void harmony_phrase(void)   /* the harmony track's own phrase starts */
     else if (--pad_left <= 0) { pad_on = rnd(100) < S->pad_pct; pad_left = 2 + (int)rnd(3); }   /* AUTO: a few phrases */
     if (pad_on) {
         int b = stress ? STRESS_PATCH : PAD_BANK[track_style(TRK_HARMONY)];   /* F6d-2: the pad from the bank (the CPU test's) */
-        if (b != pad_bank) { fm6_unpack(FM6_BANK[b], pad_patch); pad_bank = (uint8_t)b; for (int v = 0; v < 3; ++v) pad.v[v].kind = 0; }
+        if (b != pad_bank) { fm6_unpack(fm6_voice(b), pad_patch); pad_bank = (uint8_t)b; for (int v = 0; v < 3; ++v) pad.v[v].kind = 0; }
         layer_chord(&pad, cur_chord, COLOUR, 0, 1.0f, 0, 1, 0.0f);
     } else layer_release(&pad);
 }
@@ -1360,7 +1369,7 @@ static void bass_plan(void)   /* the bass track's own phrase starts */
     }
     {   /* F6d-2: a voice of the bank: its patch now (the note sounding keeps its copy) */
         int b = bbank_of(bass_sound_now);
-        if (b >= 0 && b != bass.fmb) fm6_unpack(FM6_BANK[b], bass_patch);
+        if (b >= 0 && b != bass.fmb) fm6_unpack(fm6_voice(b), bass_patch);
         if (b < 0 && bass.fmb >= 0) bass.on = 0;
         bass.fmb = b;
     }
@@ -1409,7 +1418,7 @@ static int bass_rubs(int midi)
 static void bass_step(int v)
 {
     if (stress) {   /* the CPU test: STRESS_PATCH, held */
-        if (v == 0) { fm6_unpack(FM6_BANK[STRESS_PATCH], bass_patch); bass.fmb = 1; bass_play(root_midi(cur_chord), 40.0f * vsps(TRK_BASS), 0, 1, 1.0f); }
+        if (v == 0) { fm6_unpack(fm6_voice(STRESS_PATCH), bass_patch); bass.fmb = 1; bass_play(root_midi(cur_chord), 40.0f * vsps(TRK_BASS), 0, 1, 1.0f); }
         return;
     }
     if (v == 0) bass_plan();
@@ -1500,9 +1509,9 @@ void music_mel_seed(unsigned i) { c_mseed = (uint8_t)(i < NSEEDS ? i : MAUTO); }
 /* each style: its seeds (AUTO), its modes' weights (SEED RIFF LINE ANSWER), its sound */
 static const struct { uint8_t n, seeds[5], w[MMEL_MODES], sound; } MSTY[MSTYLES] = {
     { 4, { 0, 1, 2, 3 }, { 60, 0, 40, 0 }, MMSOUND_STRING },          /* breakcore */
-    { 3, { 9, 8, 5 }, { 20, 0, 50, 30 }, MMSOUND_BRASS },             /* jazz: R1, US3's trumpet (F6d-2: WOODWIND 1) */
+    { 3, { 9, 8, 5 }, { 20, 0, 50, 30 }, MMSOUND_BRASS5 },            /* jazz: R1, US3's trumpet; F6e: the bank's BRASS 5 */
     { 3, { 3, 1, 8 }, { 20, 80, 0, 0 }, MMSOUND_SQUARE },             /* acid */
-    { 4, { 4, 2, 5, 9 }, { 20, 50, 0, 30 }, MMSOUND_REED },           /* hip hop: R1, Clint Eastwood's melodica (a saw) */
+    { 4, { 4, 2, 5, 9 }, { 20, 50, 0, 30 }, MMSOUND_FLUTETONE },      /* hip hop: R1, Clint Eastwood's melodica; F6e: FLUTE TONE */
     { 3, { 7, 6, 4 }, { 30, 0, 0, 70 }, MMSOUND_REED },               /* dub */
 };
 
@@ -1743,7 +1752,7 @@ static void mel_plan(void)   /* the melody track's own phrase starts */
     lead.sound = mel_sound_now;
     {   /* F6d-2: a voice of the bank: its patch now */
         int b = mbank_of(mel_sound_now);
-        if (b >= 0 && b != lead.fmb) fm6_unpack(FM6_BANK[b], lead_patch);
+        if (b >= 0 && b != lead.fmb) fm6_unpack(fm6_voice(b), lead_patch);
         if (b < 0 && lead.fmb >= 0) lead.on = 0;
         lead.fmb = b;
     }
@@ -2020,7 +2029,7 @@ static int mel_attack_at(uint32_t step)   /* 1: the melody attacks on that 16th 
 static void mel_step(int v)
 {
     if (stress) {   /* the CPU test: STRESS_PATCH, held */
-        if (v == 0) { fm6_unpack(FM6_BANK[STRESS_PATCH], lead_patch); lead.fmb = 1; lead_note(72, 40.0f * vsps(TRK_MELODY), 1.0f); }
+        if (v == 0) { fm6_unpack(fm6_voice(STRESS_PATCH), lead_patch); lead.fmb = 1; lead_note(72, 40.0f * vsps(TRK_MELODY), 1.0f); }
         return;
     }
     if (v == 0) { mel_plan(); mel_fit(); mel_shape(); }

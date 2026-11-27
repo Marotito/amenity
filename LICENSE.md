@@ -22,6 +22,12 @@ Files with another licence keep it; each names its licence in its first lines
   from github.com/m-vave/fm1_open), Apache-2.0. The licence:
   `LICENSES/Apache-2.0.txt`. The tables (`app/jungle/fm6_tables.h`) come from
   `tools/gen_fm6_tables.py`, whose formulas are Felucca's (GPL-3.0-only).
+- Facility's free voices (Amenity+ F6e), `app/jungle/fm6_free.h` from
+  `tools/gen_fm6_free.py`, GPL-3.0-only as a whole: ROUND BASS is SLOOP /
+  Felucca's (Copyright (C) 2026 Leo Kuroshita, Hügelton Instruments,
+  GPL-3.0-only); FLUTE TONE, DRAWBAR, STRING PAD and TREM BELL come from
+  OpenDX7's built-in bank (Copyright (c) 2026 Keith Adler), MIT, below;
+  ORCH HIT is Amenity+'s own.
 - The SEA codec files (`app/jungle/sea_decode.c`,
   `app/jungle/jungle_sea_dqt.inc`, `tools/jungle/sea/sea_encode.h`,
   `web/breaks/sea.js`): MIT, below.
@@ -40,6 +46,32 @@ Amenity is provided without warranty, as GPL-3.0 sections 15 and 16 say.
 Installing firmware is at your own risk: the installer can put M-VAVE's own
 firmware back, and installing another firmware erases the breaks you sent to
 the FM-1.
+
+## MIT licence (OpenDX7's voices)
+
+~~~text
+MIT License
+
+Copyright (c) 2026 Keith Adler
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+~~~
 
 ## MIT licence (SEA codec)
 

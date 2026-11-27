@@ -87,11 +87,11 @@ Arriba a la derecha se ven el acorde, la sección y su compás (p. ej. `CHORUS 3
 
 | Estilo | Referencia | Centro | Progresiones (PRESET) | Sonidos AUTO: bajo · armonía + pad · melodía |
 |---|---|---|---|---|
-| **BREAKCORE** | Venetian Snares | 170 | EPIC, DRAMA, ANDALUZ, BAROQUE | SUB (REESE en el DROP, o con ENERGY alta sin forma) · HARPSI + STRING 1 · STRING |
-| **JAZZ** | US3 | 116 | DORIAN, II-V-I, CANTALOUPE, BLUES 12 | FINGER · PIANO 2 + SYN PAD 1 · BRASS |
-| **ACID** | The Prodigy | 140 | ONE CHORD, RAVE, PHRYGIAN, RISE | ACID (en el BREAKDOWN, booms de SUB con el kick) · SAW + STRING 5 · SQUARE |
-| **HIP HOP** | Gorillaz | 88 | TWO, CLINT, PUENTE, BLUES 8 | SUB · PIANO 8 + SYN PAD 3 · REED |
-| **DUB** | High Tone | 85 | ONE CHORD, I-VII, ORIENTE, ROOTS | DUB · GUITAR + STRING 2 · REED |
+| **BREAKCORE** | Venetian Snares | 170 | EPIC, DRAMA, ANDALUZ, BAROQUE | SUB (REESE en el DROP, o con ENERGY alta sin forma) · HARPSI + STRING 1 (stabs: ORCH HIT) · STRING |
+| **JAZZ** | US3 | 116 | DORIAN, II-V-I, CANTALOUPE, BLUES 12 | ROUND BASS · PIANO 8 + SYN PAD 1 · BRASS 5 |
+| **ACID** | The Prodigy | 140 | ONE CHORD, RAVE, PHRYGIAN, RISE | ACID (en el BREAKDOWN, booms de SUB con el kick) · SAW + STRING 5 (stabs: ORCH HIT) · SQUARE |
+| **HIP HOP** | Gorillaz | 88 | TWO, CLINT, PUENTE, BLUES 8 | SUB · PIANO 8 + STRING PAD · FLUTE TONE |
+| **DUB** | High Tone | 85 | ONE CHORD, I-VII, ORIENTE, ROOTS | ROUND BASS · DRAWBAR + STRING 2 · REED |
 
 - **CANTALOUPE**: i7 – bVI7 – vi7 – i7, cuatro compases cada uno (Cantaloupe Island, el tema que samplea US3).
 - **CLINT**: i – bII con la quinta del bII en el bajo (Clint Eastwood). **PUENTE**: i – III – IV – III, dórico.
@@ -165,14 +165,18 @@ Las notas fuertes caen en notas del acorde o en tensiones, y las notas largas ev
 
 ## 5. Sonidos
 
-PRESET recorre primero los sonidos propios y después las voces del **banco DX7 de fábrica** del FM-1. El nombre
-de la voz aparece en pantalla.
+PRESET recorre primero los sonidos propios, después las voces del **banco DX7 de fábrica** del FM-1 y al final las
+**voces libres** de Facility (ver abajo). El nombre de la voz aparece en pantalla.
 
 | Pista | Propios | Del banco |
 |---|---|---|
-| **BASS** | SUB, ACID, REESE, FINGER, FM BASS, DUB | 16 voces |
-| **HARMONY** | ORGAN, SAW, EPIANO, CLAVI, HARPSI, GUITAR, BRASS | 56 voces |
-| **MELODY** | SAW, SQUARE, FM BELL, REED, STRING, FLUTE, VIBES, PLUCK, BRASS | 38 voces |
+| **BASS** | SUB, ACID, REESE, FINGER, FM BASS, DUB | 16 voces + ROUND BASS |
+| **HARMONY** | ORGAN, SAW, EPIANO, CLAVI, HARPSI, GUITAR, BRASS | 56 voces + DRAWBAR, STRING PAD, ORCH HIT |
+| **MELODY** | SAW, SQUARE, FM BELL, REED, STRING, FLUTE, VIBES, PLUCK, BRASS | 38 voces + FLUTE TONE |
+
+**Voces libres** (dev27): ROUND BASS viene de SLOOP/Felucca (GPL-3.0); FLUTE TONE, DRAWBAR, STRING PAD y
+TREM BELL, del banco propio de OpenDX7 (MIT); ORCH HIT es nuestro, un orchestra hit armado desde cero. VIBES
+toca TREM BELL (el FM-1 no tiene vibráfono). Ninguna voz de los cartuchos de Yamaha está en el firmware.
 
 Los sonidos FM usan el motor DX7 (msfa/Dexed, en el port de Felucca). Hay hasta 8 voces FM a la vez: 3 del pad,
 3 de la capa rítmica, el bajo y la melodía.
