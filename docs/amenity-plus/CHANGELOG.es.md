@@ -2,6 +2,12 @@
 
 Versiones de prueba `2.0.1-devN` de la rama `amenity-plus`. Las que pasaron por el aparato están marcadas con ✔.
 
+## dev29 (27 nov 2026) · batería
+- **Indicador de batería** en el encabezado de las dos páginas: una pila con el porcentaje (naranja bajo 35 %, roja
+  y titilando bajo 15 %, USB en verde). Estimado de la lectura que ya hace la plataforma (sin cambios en fm1-base);
+  con ENV mantenido, la lectura cruda para calibrarlo.
+- dev28 en el aparato (Marote): el pico de CPU del test da 73 % y pierde solo 2 voces.
+
 ## dev28 (27 nov 2026) · hacks de beatmaking y semillas oscuras
 - **Transiciones** (de los 50 hacks): intro con el gancho y sin notas largas (la armonía en su ritmo, el bajo desde
   la mitad, dos notas del gancho); filtro que se cierra en los últimos 4 compases del PRE y sin bajo en los últimos

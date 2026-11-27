@@ -12,6 +12,7 @@
 #define APP_TICK                         /* app_tick: MIDI clock in and out, 1 kHz */
 #define APP_USB_CMD                      /* app_usb_cmd: your own breaks from the breaks page (user_breaks.c) */
 #define APP_OVERLOAD                     /* app_overload: a block over 90 % of its time: Facility's FM6 voices give way */
+#define APP_BATTERY_RAW                  /* Amenity+: plat_battery_raw, for the header's battery % (battery_pct) */
 
 /* the store: the app's objects, the panel calibration (the platform's) and Bluetooth's address and pairing among
  * them, and their flash offsets */

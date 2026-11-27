@@ -44,6 +44,11 @@ Para que no pase, cerrá Ableton y toda app MIDI que pueda tomar el puerto, y co
 
 **GLO** alterna entre la página **Amenity** (el break) y la página **FACILITY** (en rojo arriba).
 
+**Batería** (dev29): arriba, a la izquierda del tempo, una pila con su porcentaje. Blanca; naranja bajo 35 %; roja y
+titilando bajo 15 %; **USB** en verde con el cable de datos. Es una estimación: el porcentaje sale de la lectura del
+divisor de la batería con una curva típica de Li-ion, todavía sin calibrar en el aparato. Con **ENV** mantenido
+muestra la lectura cruda: anotala con la batería recién cargada (desenchufada) y cuando se apaga, y se ajusta.
+
 Estos botones funcionan en las dos páginas:
 
 | Control | Qué hace |

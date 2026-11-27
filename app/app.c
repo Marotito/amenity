@@ -1385,6 +1385,51 @@ static void facility_hint(char *h)
     text_cat(h, mv.feel[f] == 1 ? "  HALF SPEED" : mv.feel[f] == 4 ? "  DOUBLE SPEED" : "");
 }
 
+/* Amenity+ (27 nov, Marote: "falta un indicador de porcentaje de batería"). The platform reads the battery's divider
+ * (ADC channel 3, 0..1023, averaged); its bars' thresholds 531 / 561 / 591. Taken as 3.3 V full scale and a divider
+ * of 2 (an assumption to check: those thresholds come out 3.43 / 3.62 / 3.81 V, a Li-ion's 10 / 35 / 60 %), the
+ * volts go to a Li-ion's discharge curve. -1: nothing to show (not read yet, or the simulator's browser); 101: USB */
+static int battery_pct(void)
+{
+    static const int16_t MV[10] = { 3300, 3450, 3550, 3650, 3720, 3790, 3870, 3960, 4060, 4180 };   /* 0, 10 .. 90 % */
+    static int shown = -1;
+    int b = plat_battery();
+    int32_t raw = plat_battery_raw();
+    if (b == 4) return 101;
+    if (b < 0 || raw <= 0) return -1;
+    int32_t mv = raw * 6600 / 1023, p;
+    if (mv <= MV[0]) p = 0;
+    else if (mv >= MV[9]) p = 100;
+    else {
+        int k = 0;
+        while (mv >= MV[k + 1]) ++k;
+        p = k * 10 + (mv - MV[k]) * 10 / (MV[k + 1] - MV[k]);
+    }
+    if (shown < 0 || p >= shown + 3 || p <= shown - 3) shown = (int)p;   /* (a reading that wanders: no flicker) */
+    return shown;
+}
+/* the header's battery: a little cell, its fill, and the % under it, right of x0 and left of x1. Red and blinking under
+ * 15 %; ENV held (the slots) shows the raw reading instead of the % (to calibrate: note it full and as it dies) */
+static void draw_battery(int32_t x1, uint32_t now)
+{
+    char t[12];
+    int p = battery_pct();
+    if (p < 0) return;
+    int raw_view = ui.btn >> B_ENV & 1u;
+    uint16_t c = p == 101 ? C_GREEN : p < 15 ? ((now / 500u) & 1u ? C_RED : C_DIM) : p < 35 ? C_ORANGE : C_WHITE;
+    t[0] = 0;
+    if (raw_view && p != 101) int_text(plat_battery_raw(), t);
+    else if (p == 101) text_cat(t, "USB");
+    else { int_text(p, t); text_cat(t, "%"); }
+    int32_t w = text_w(&FONT_XS, t), x = x1 - (w > 22 ? w : 22);
+    cv_rect(x, 5, 20, 9, c);                       /* the cell: an outline, its tip, its fill */
+    cv_rect(x + 1, 6, 18, 7, C_BLACK);
+    cv_rect(x + 20, 7, 2, 5, c);
+    if (p != 101) cv_rect(x + 2, 7, (p > 100 ? 100 : p) * 16 / 100, 5, c);
+    else cv_rect(x + 2, 7, 16, 5, c);
+    cv_text(x, 17, &FONT_XS, t, c);
+}
+
 static void draw(void)
 {
     char t[24];
@@ -1440,7 +1485,9 @@ static void draw(void)
             }
         } else {
             tenths_text(st.tempo, t);
-            cv_text(234 - text_w(&FONT_L, t), 1, &FONT_L, t, jungle_tempo_pending() ? C_ORANGE : C_WHITE);
+            int32_t xt = 234 - text_w(&FONT_L, t);
+            cv_text(xt, 1, &FONT_L, t, jungle_tempo_pending() ? C_ORANGE : C_WHITE);
+            draw_battery(xt - 6, now);
         }
     }
     cv_blit(0, 0);
