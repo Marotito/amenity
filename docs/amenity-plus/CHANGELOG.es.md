@@ -2,6 +2,21 @@
 
 Versiones de prueba `2.0.1-devN` de la rama `amenity-plus`. Las que pasaron por el aparato están marcadas con ✔.
 
+## dev30 (29 nov 2026) · Amenity 2.1.1 y Bluetooth apagado
+- **Mezcla con Amenity 2.1.1** (upstream): la historia de git reconectada con la de Presethead, así que sus próximos
+  cambios entran con un merge normal. Entran la página de conexiones (EDIT tocado: Bluetooth MIDI, USB host, MIDI
+  THRU), las correcciones del clock MIDI entrante (también por Bluetooth, y sigue tocando si el clock se corta), el
+  historial de crashes y la pantalla de arranque.
+- **OCT− / OCT+ como en upstream**: el break a medio o doble tiempo, sin tocar el tempo ni el clock. **Facility sigue
+  a tempo**: ahora avanza con las semicorcheas del clock y no con las del break, y encuentra los golpes del break bajo
+  sus pasos para seguir esquivando la caja.
+- Lo demás, nuestro: HOME (mute del break), EDIT + HOME (break derecho), los slots. Al encender arranca con los valores
+  de fábrica (no se adoptan los ajustes guardados de 2.1).
+- **Bluetooth apagado**: fila RF en la página de conexiones; se recuerda al apagar el FM-1 y se lee antes de que
+  arranque la radio.
+- EDIT sigue siendo modificador (EDIT + HOME, EDIT + GLO, ENV + EDIT): la página de conexiones abre solo con un toque
+  limpio. En esa página, SAVE no mutea el bajo.
+
 ## dev29 (27 nov 2026) · batería
 - **Indicador de batería** en el encabezado de las dos páginas: una pila con el porcentaje (naranja bajo 35 %, roja
   y titilando bajo 15 %, USB en verde). Estimado de la lectura que ya hace la plataforma (sin cambios en fm1-base);

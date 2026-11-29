@@ -1,0 +1,30 @@
+# (29 nov) half / double time with Facility: the break slows or speeds up on OCT, the tracks keep the tempo.
+# R1-R3 (24 nov): a demo of each style for the ear: the break at 170, the four tracks heard, the form ON from its
+# start (PLAY), 48 s each; for listening before burning (render the same script on the previous build to compare).
+# Jazz, hip hop and dub held on the progression R1 brought (CANTALOUPE, CLINT, ORIENTE: PRESET 3, 2, 3 clicks from
+# AUTO, one an event; on the previous build the one it replaced: DESCENT, ROCK, I-IV); breakcore and acid as the form picks.
+#   sh build.sh --host && app/build/host/amenity_host app/tests/demo.txt build/demo
+wait 900
+master 4096
+turn SELECT 10
+tap SAVE
+tap ARP
+tap SEQ
+tap GLO
+spin SELECT -1
+wait 50
+spin SELECT -1
+spin K4 50
+wav facility-time.wav
+tap PLAY
+wait 12000
+tap OCT-
+wait 14000
+tap OCT+
+wait 6000
+tap OCT+
+wait 10000
+tap OCT-
+wait 4000
+tap PLAY
+wavstop

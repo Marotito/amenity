@@ -116,7 +116,8 @@ Para llegar: **GLO** hasta que arriba diga AMENITY.
 | **PLAY** | Arranca o para. Verde: tocando. Rojo: suena un efecto. | [ ] Arranca y para. |
 | **SELECT** (girar) | Tempo: más rápido o más lento, de a 1 BPM (de a 2 si girás rápido). Va de 40 a 320. | [ ] El break se acelera y se frena. |
 | **SEL** + **SELECT** | Tempo fino, de a 0,1. | [ ] Cambia de a poquito. |
-| **OCT−** / **OCT+** | Mitad o doble de velocidad, desde el próximo golpe (se pone ámbar mientras espera). | [ ] El ritmo va a la mitad o al doble, sin cortarse. |
+| **OCT−** / **OCT+** | El break a medio tiempo o a doble tiempo, desde el próximo compás (1/2X o 2X, ámbar mientras espera). El tempo no cambia. | [ ] El break va a la mitad o al doble, sin cortarse; en FACILITY, bajo, armonía y melodía siguen a tempo. |
+| **EDIT** (tocar) | Página de conexiones; la última fila, RF, apaga el Bluetooth. | [ ] Apagado, la radio se apaga y sigue apagada al reencender. |
 | **SEL** + **OCT−** / **OCT+** | Tempo de a 0,1 BPM. | [ ] |
 
 ### 4.2 Elegir el break y su tono

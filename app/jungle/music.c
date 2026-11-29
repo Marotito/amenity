@@ -1754,6 +1754,19 @@ static struct mev mseq[32];
 static uint8_t mel_mode_now = MMEL_SEED, mel_sound_now = MMSOUND_STRING, mel_seed_now, m_left, m_phrase;
 static int8_t riff_deg[16], riff_len[16];
 static struct jungle_step pat[JUNGLE_STEPS];
+/* (29 nov) Facility's steps are the clock's; the break may run at half / double time (OCT). The break's hit under our
+ * step s, from where the break was at our last step (brk_q, quarter steps) and its rate: none where s falls between
+ * two of the break's 16ths (at half time, every other one) */
+static uint8_t brk_q, step_now;
+static int8_t brk_time;
+static const struct jungle_step *pat_at(uint32_t s)
+{
+    static const struct jungle_step none;
+    int d = (int)((s - step_now) & 31u);
+    int q = (int)brk_q + (brk_time > 0 ? 8 * d : brk_time < 0 ? 2 * d : 4 * d);
+    if (q & 3) return &none;
+    return &pat[(q >> 2) & 31];
+}
 static int mel_tonic(void) { int t = 60 + key_root; return t < 62 ? t + 12 : t; }
 static uint16_t key_scale(void)   /* the scale of the progression's home chord (its root on the key), over the key */
 {
@@ -2077,7 +2090,7 @@ static void mel_fit(void)
         for (int v = 2; v < 32; ++v) {
             struct mev *e = &mseq[v];
             if (!e->on || e->len < 2) continue;
-            const struct jungle_step *st = &pat[(g0 + (uint32_t)((float)v * per + 0.5f)) % 32u];
+            const struct jungle_step *st = pat_at(g0 + (uint32_t)((float)v * per + 0.5f));
             if (!(st->active && (c_snares >> st->slice & 1u))) continue;
             if (mseq[v - 1].on) continue;   /* a note there already: leave it */
             if (mf_class(mel_chord_at(v - 1), deg_pitch(e->deg, e->alt)) >= 2) continue;   /* (it clashes a 16th early) */
@@ -2167,7 +2180,7 @@ static void mel_step(int v)
     if (form_hole(TRK_MELODY)) { if (lead.stage != 3) lead.stage = 3; mpend.v = -1; return; }
     if (!mseq[v].on) return;
     uint32_t step = g % 32u;
-    int duck = mseq[v].len <= 2 && pat[step].active && (c_snares >> pat[step].slice & 1u);
+    int duck = mseq[v].len <= 2 && pat_at(step)->active && (c_snares >> pat_at(step)->slice & 1u);
     if (mpend.v >= 0) { mel_sound(&mpend.e, mpend.v, mpend.duck); mpend.v = -1; }   /* one still waiting: now */
     float late = mel_late(v);
     if (late >= 1.0f) { mpend.e = mseq[v]; mpend.v = v; mpend.duck = duck; mpend.wait = late; return; }
@@ -2327,19 +2340,21 @@ static void autodub_bar(void)
 
 /* ------------------------------------------------- the engine's events --- */
 enum { EV_STEP, EV_HIT, NEV = 32 };
-static struct { uint16_t frame; uint8_t type, a; int8_t b; } ev[NEV];
+static struct { uint16_t frame; uint8_t type, a; int8_t b; uint8_t q; int8_t t; } ev[NEV];
 static unsigned nev;
-void music_step(unsigned step, unsigned frame)
+void music_step(unsigned step, unsigned frame, unsigned break_q, int time)
 {
-    if (nev < NEV) { ev[nev].frame = (uint16_t)frame; ev[nev].type = EV_STEP; ev[nev].a = (uint8_t)step; ++nev; }
+    if (nev < NEV) { ev[nev].frame = (uint16_t)frame; ev[nev].type = EV_STEP; ev[nev].a = (uint8_t)step;
+                     ev[nev].q = (uint8_t)break_q; ev[nev].t = (int8_t)time; ++nev; }
 }
 void music_hit(unsigned slice, int pitch, unsigned frame)
 {
     if (nev < NEV) { ev[nev].frame = (uint16_t)frame; ev[nev].type = EV_HIT; ev[nev].a = (uint8_t)slice; ev[nev].b = (int8_t)pitch; ++nev; }
 }
 
-static void on_step(int step, uint32_t at)
+static void on_step(int step, uint32_t at, unsigned bq, int bt)
 {
+    brk_q = (uint8_t)bq, brk_time = (int8_t)bt, step_now = (uint8_t)step;
     if (have_step) {   /* the tempo, from the steps themselves: right with a MIDI clock, a tempo change, halving */
         uint32_t d = at - last_step_at;
         if (d > 1000u && d < 40000u) sps += ((float)d - sps) * 0.5f;
@@ -2807,7 +2822,7 @@ static void render_chunk(int32_t *lr, unsigned n)
      * itself and the events, and the events still come at their samples (a stretch ends before the next could) */
     for (unsigned i = 0; i < n;) {
         while (e < nev && ev[e].frame <= i) {
-            if (ev[e].type == EV_STEP) on_step(ev[e].a, frame_base + i); else on_hit(ev[e].a, ev[e].b);
+            if (ev[e].type == EV_STEP) on_step(ev[e].a, frame_base + i, ev[e].q, ev[e].t); else on_hit(ev[e].a, ev[e].b);
             ++e;
         }
         if (mpend.v >= 0 && (mpend.wait -= 1.0f) <= 0.0f) { int pv = mpend.v; mpend.v = -1; mel_sound(&mpend.e, pv, mpend.duck); }
@@ -2863,7 +2878,7 @@ static void render_chunk(int32_t *lr, unsigned n)
         }
         i = j;
     }
-    for (; e < nev; ++e) if (ev[e].type == EV_STEP) on_step(ev[e].a, frame_base + n);
+    for (; e < nev; ++e) if (ev[e].type == EV_STEP) on_step(ev[e].a, frame_base + n, ev[e].q, ev[e].t);
     nev = 0;
     uint32_t t1 = mclock ? mclock() : 0u;
     m_vox += t1 - t0;

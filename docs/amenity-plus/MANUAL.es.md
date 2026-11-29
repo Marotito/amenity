@@ -44,6 +44,12 @@ Para que no pase, cerrá Ableton y toda app MIDI que pueda tomar el puerto, y co
 
 **GLO** alterna entre la página **Amenity** (el break) y la página **FACILITY** (en rojo arriba).
 
+**Bluetooth apagado** (dev30): en la página de conexiones (EDIT), la última fila **RF**. Apagado, la radio no
+transmite ni busca (ahorra batería) y queda así al volver a encender el FM-1.
+
+**Al encender**, Amenity+ arranca con los valores de fábrica (los slots guardan las escenas). Amenity 2.1 recuerda
+los ajustes; acá no, por decisión de diseño.
+
 **Batería** (dev29): arriba, a la izquierda del tempo, una pila con su porcentaje. Blanca; naranja bajo 35 %; roja y
 titilando bajo 15 %; **USB** en verde con el cable de datos. Es una estimación: el porcentaje sale de la lectura del
 divisor de la batería con una curva típica de Li-ion, todavía sin calibrar en el aparato. Con **ENV** mantenido
@@ -60,6 +66,8 @@ Estos botones funcionan en las dos páginas:
 | **SEL** + mute | El mute entra al final de la frase (2 compases) y no al instante. |
 | **LFO** | Fills automáticos del break (en Amenity original estaba en SEQ). |
 | **EDIT + HOME** | Break derecho: variación y warp a cero. |
+| **OCT− / OCT+** | **Medio tiempo / doble tiempo del break** (de Amenity 2.1): el break va a la mitad o al doble desde el próximo compás (1/2X o 2X junto al tempo, ámbar mientras espera). El tempo, el clock MIDI y **Facility siguen igual**: el bajo, la armonía y la melodía no cambian de velocidad. Con **SEL**: tempo de a 0,1 BPM. |
+| **EDIT** (tocar) | **Página de conexiones** (de Amenity 2.1): dispositivos MIDI por Bluetooth, el USB como DEVICE o HOST, los destellos de la pantalla (UI) y **RF**, el Bluetooth encendido o apagado. SELECT mueve el cursor, SAVE hace lo que dice abajo a la izquierda, EDIT vuelve. |
 | **EDIT** (mantener) | Medidor de CPU (ver §8). |
 | **EDIT + GLO** | Test de CPU (ver §8). |
 | **ENV** (mantener) + tecla blanca | Slots (ver §7). |

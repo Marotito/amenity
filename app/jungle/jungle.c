@@ -713,7 +713,12 @@ static JUNGLE_AUDIO_CODE void on_tick(void)
         if (v->active && v->gate && --v->gate == 0) v->releasing = 1;
     }
     if (bar_tick == 0 && (!ctl_freeze || !pattern_ready)) generate();
-    if (offset == 0) music_step(step, sample_now);   /* Amenity+: after generate(), the phrase's pattern is ready */
+    /* Amenity+: Facility steps on the clock's 16ths (real_u), not the break's: at half / double time (OCT) the break
+     * runs slower or faster while the bass, harmony and melody keep the tempo (29 nov). Where the break is (bar_tick,
+     * in quarter steps) and its time go along, for Facility to find the break's hits under its own steps. After
+     * generate(): at a step 0 the phrase's pattern is ready */
+    if (real_u % (REAL_BEAT / 4U) == 0)
+        music_step((real_u / (REAL_BEAT / 4U)) % JUNGLE_STEPS, sample_now, bar_tick / (JUNGLE_TICKS / 4U), ctl_time);
     if (offset == 0) {
         uint8_t request = ctl_straight;
         if (request != seen_straight) {

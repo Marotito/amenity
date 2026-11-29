@@ -35,7 +35,7 @@ int main(int argc, char **argv)
     long harm_at = -1000000;   /* the last harmony strike, in samples */
     long mel_at[4096]; int nm = 0;
     while (f < frames) {
-        while (next < f + 256) { music_step(step++ % 32, (unsigned)(next - f)); next += sps; }
+        while (next < f + 256) { { unsigned s_ = step++ % 32; music_step(s_, (unsigned)(next - f), s_ * 4u, 0); } next += sps; }
         memset(lr, 0, sizeof lr);
         /* render sample by sample (the attacks' times) */
         for (int i = 0; i < 256; ++i) {

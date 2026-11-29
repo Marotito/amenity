@@ -16,7 +16,8 @@
 #include <stdint.h>
 
 /* the engine's hooks (jungle.c): a 16th of the 2-bar phrase (0..31), and a slice the break plays */
-void music_step(unsigned step, unsigned frame);
+void music_step(unsigned step, unsigned frame, unsigned break_q, int time);   /* a clock 16th; the break's place in
+                                                                             * quarter steps and its time (-1, 0, 1) */
 void music_hit(unsigned slice, int pitch, unsigned frame);
 /* the audio: the break's gain, then the tracks added, n stereo frames, 24-bit */
 void music_render(int32_t *lr, unsigned n);

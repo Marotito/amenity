@@ -20,7 +20,7 @@ int main(int argc, char **argv)
     long frames = (long)secs * 44100, f = 0;
     double cls[4] = {0}, endc[4] = {0}; long endn = 0;
     while (f < frames) {
-        while (next < f + 256) { music_step(step++ % 32, (unsigned)(next - f)); next += sps; }
+        while (next < f + 256) { { unsigned s_ = step++ % 32; music_step(s_, (unsigned)(next - f), s_ * 4u, 0); } next += sps; }
         memset(lr, 0, sizeof lr);
         music_render(lr, 256);
         f += 256;
