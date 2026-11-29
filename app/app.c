@@ -13,14 +13,17 @@
  *   EDIT held: the audio's CPU load in the header, and its parts (B the break, T the tracks, F the effects; FM6
  *              voices' cost / the governor's budget, ! the blocks over 90 % it answered)
  *   ENV: EQ page (K1-K4: 100 Hz, 500 Hz, 2.5 kHz, 8 kHz)  FX tap: FX page (K1 saturation, K2 compression, K3 LO-FI)
- *   MIDI clock: a Start or Continue from an input leads (EXT; PLAY and tempo rest); on its own clock AMENITY
- *   sends Start, clock and Stop.
+ *   MIDI clock: a Start or Continue from an input leads (EXT; PLAY and tempo rest); when its pulses stop without a
+ *   Stop the break goes on at its tempo (EXT orange, NO CLOCK: ON; PLAY stops it) and rejoins them when they come
+ *   back; on its own clock AMENITY sends Start, clock and Stop.
  *
  * Part of fm1-base's unity build, after the platform: gfx.c is in scope. */
 #include "jungle.h"
 #include "jungle_mul.h"
 #include "music.h"                      /* Facility: the tracks beside the break */
 #include <stddef.h>                     /* offsetof: the slots of older kinds */
+#include "jungle_clock.h"                  /* (user_breaks.c: the clock's logs for CMD_CLOCK) */
+#include "btdev.h"                        /* Bluetooth MIDI devices: the connections page */
 
 /* ------------------------------------------------------------------ audio --- */
 /* What the render makes is heard one block later (the I2S buffer's other half): the engine works on that time, so
@@ -84,7 +87,12 @@ void jungle_midi_out(unsigned status, uint32_t at)
     clk_w = w + 1u;
 }
 
-/* Clock in: every realtime message, stamped as the tick reads it (the tick runs right after the USB poll). */
+/* Clock in: every realtime message, stamped as the tick reads it (the tick runs right after the USB poll).
+ * MIDI THRU, as a daisy chain: everything that comes in (notes, CC, clock, Start / Stop; not SysEx, the updater's
+ * and the breaks page's) goes on at once to the other outs, never back where it came from: USB to Bluetooth, the TRS
+ * jack to USB and Bluetooth, Bluetooth to USB (and from a device's link to the computer's, and back). Incoming clock
+ * pulses are held back only while Amenity plays on its own clock (its own go out then: no double clock). */
+#define STAMP_OFF ((int32_t)(120u * (JUNGLE_TICK_HZ / 1000u)))   /* 120 ms (the platform's BLE_TIME_LATE_MS is 100) */
 static volatile uint8_t clock_ext;
 static volatile uint16_t clock_bpm;
 void app_tick(void)
@@ -93,10 +101,29 @@ void app_tick(void)
     unsigned bpm;
     int port;
     while (plat_midi_in(&pkt, &port)) {
-        uint32_t st = (pkt >> 8) & 0xFFu;
-        if (st == 0xF8u || st == 0xFAu || st == 0xFBu || st == 0xFCu)
-            jungle_midi_realtime(st, (unsigned)port, now);
+        uint32_t st = (pkt >> 8) & 0xFFu, cin = pkt & 0xFu, from = plat_midi_in_from();
+        (void)port;
+        if (cin >= 2u && (cin < 4u || cin > 7u) && !(st == 0xF8u && !clock_ext && jungle_playing()))
+            plat_midi_send(pkt & ~0xF0u, (TO_USB | TO_BLE) & ~from);   /* (cable 0: the jack's come in as 1) */
+        if (st == 0xF8u || st == 0xFAu || st == 0xFBu || st == 0xFCu) {   /* from which link (the computer's and a
+                                                                           * device's are both Bluetooth), when it came */
+#ifdef PLAT_HOST
+            uint32_t stamp = now;
+#else
+            uint32_t stamp = plat_midi_in_t24();
+#endif
+            uint32_t read = now_ticks();
+            int32_t age = (int32_t)(read - stamp);
+            /* A stamp more than STAMP_OFF from its reading is wrong, not late: Bluetooth's sender times are mapped onto
+             * ours by the platform (bt/ble/ble_time.c), and one message seemingly sent earlier than any before moves
+             * that mapping for all that follow (seen: 1.5 s, on FMLarynx following Amenity; the clock took it for half
+             * a second without pulses and let go). Such a message is taken when it was read */
+            if (age > STAMP_OFF || age < -STAMP_OFF)
+                stamp = read;
+            jungle_midi_realtime(st, from, stamp);
+        }
     }
+    now = now_ticks();                       /* (after the reads: their stamps are later than the tick's start) */
     clock_ext = (uint8_t)jungle_clock(&bpm, now);
     clock_bpm = (uint16_t)bpm;
     while (clk_r != clk_w) {
@@ -109,12 +136,13 @@ void app_tick(void)
 }
 
 /* ------------------------------------------------------------------ state --- */
-enum { PAGE_MAIN, PAGE_EQ, PAGE_FX, PAGE_FACILITY };
+enum { PAGE_MAIN, PAGE_EQ, PAGE_FX, PAGE_FACILITY, PAGE_LINK };
 enum { Q_SWEEP = 14, Q_FLAT = 8 };       /* the DJ filter rings only while K4 turns */
 static struct {
     unsigned tempo, rhythm, filter, warp, feedback, root, lofi, saturation, compression, brk;
     int transpose, eq_db[4];
-    uint8_t playing, frozen, auto_roll, page, fx_used, env_used, external, filter_q;
+    uint8_t playing, frozen, auto_roll, page, fx_used, env_used, external, coasting, filter_q;
+    uint8_t calm;                            /* the screen's flashes off (connections page: UI) */
     uint32_t filter_turned, filter_q_step, clock_near;
 } st = {.tempo = 1600, .filter = 64, .root = 4, .filter_q = Q_FLAT};
 
@@ -224,6 +252,15 @@ static void int_text(int32_t v, char *b)     /* signed, no padding */
         *b++ = t[--n];
     *b = 0;
 }
+static const char *upper(const char *s)        /* in capitals, as the screen writes (at most 31 characters) */
+{
+    static char u[32];
+    unsigned i;
+    for (i = 0; i < 31u && s[i]; i++)
+        u[i] = s[i] >= 'a' && s[i] <= 'z' ? (char)(s[i] - 32) : s[i];
+    u[i] = 0;
+    return u;
+}
 static void tenths_text(unsigned v, char *b)  /* 1725 -> "172.5" */
 {
     char t[8];
@@ -246,6 +283,8 @@ static struct {
     uint32_t spark_t, pop_t, flip_t, glitch_t, warp_t;
     uint16_t spark_c, spark_lv;              /* spark_lv: how strong the screen's glow, /256 */
     uint8_t flip_bar, warp_kind, warp_step;  /* warp_kind: 1 a stretch step stretching, 2 an octave-down step sinking */
+    uint32_t edit_t;                         /* when EDIT went down: a tap opens the connections page, held the CPU */
+    uint8_t link_row;                        /* the connections page's cursor (SELECT moves it, SAVE enters) */
 } ui;
 #define ANIM_MS 260u
 #define POP_MS 160u
@@ -315,23 +354,39 @@ static struct {
     uint16_t ver, slot_size;
     struct slot s[SLOTS];
 } slot_store;
+/* Amenity+ (29 nov, Marote: Bluetooth off for the battery, no radio on unused): after the slots, a device trailer,
+ * the record's last 8 bytes ("AMD1", flags; bit 0 Bluetooth off). Kept over a power-off (it is the FM-1's, not the
+ * music's); read before Bluetooth starts (app_ble_at_boot) */
+#define DEV_MAGIC 0x31444D41u                  /* "AMD1" */
+static uint8_t bt_off, dev_dirty;
+int app_ble_at_boot(void) { return !bt_off; }
 static int settings_save(void)
 {
-    uint8_t buf[sizeof user_order + sizeof slot_store];
+    uint8_t buf[sizeof user_order + sizeof slot_store + 8u];
+    uint32_t dm = DEV_MAGIC, flags = bt_off ? 1u : 0u;
     slot_store.magic = SLOTS_MAGIC;
     slot_store.ver = SLOT_VERSION;
     slot_store.slot_size = (uint16_t)sizeof(struct slot);
     memcpy(slot_store.s, slots, sizeof slots);
     memcpy(buf, &user_order, sizeof user_order);
     memcpy(buf + sizeof user_order, &slot_store, sizeof slot_store);
-    sl.dirty = 0;
+    memcpy(buf + sizeof buf - 8u, &dm, 4);
+    memcpy(buf + sizeof buf - 4u, &flags, 4);
+    sl.dirty = 0, dev_dirty = 0;
     return plat_store_save(OBJ_SETTINGS, buf, sizeof buf);
 }
 static void settings_load(void)
 {
-    static uint8_t buf[sizeof user_order + sizeof slot_store];
+    static uint8_t buf[sizeof user_order + sizeof slot_store + 8u];
     int n = plat_store_load(OBJ_SETTINGS, buf, sizeof buf);
     memset(slots, 0, sizeof slots);
+    if (n >= (int)(sizeof user_order + 16u)) {   /* the device trailer, at the record's end (a store before it: none) */
+        uint32_t dm, flags;
+        memcpy(&dm, buf + n - 8, 4);
+        memcpy(&flags, buf + n - 4, 4);
+        if (dm == DEV_MAGIC)
+            bt_off = flags & 1u;
+    }
     if (n < (int)sizeof user_order)
         return;
     memcpy(&user_order, buf, sizeof user_order);
@@ -372,6 +427,7 @@ static void settings_load(void)
 
 void app_init(void)
 {
+    unsigned k;
     jungle_init();
     music_init();
     music_clock(plat_ticks24);               /* the meter's clock (Amenity+ OPT) */
@@ -380,7 +436,13 @@ void app_init(void)
             music_param(t, k, fac.param[t][k]);
     order_load();
     user_scan();
-    select_break(0);
+    select_break(st.brk < breaks_count() ? st.brk : 0u);   /* (Amenity+: a power-on starts from the defaults, Marote's
+                                                            * choice; the slots keep scenes. 2.1's settings not kept) */
+    for (k = 0; k < 4u; k++)
+        jungle_eq(k, st.eq_db[k]);
+    jungle_saturation(st.saturation);
+    jungle_compression(st.compression);
+    jungle_auto_roll(st.auto_roll);
     jungle_tempo(st.tempo);
     jungle_variation(st.rhythm);
     jungle_filter(st.filter);
@@ -573,12 +635,66 @@ static void set_tempo(int bpm_x10)
     ui.redraw = 1;
 }
 
-/* halve / double: from the next beat (shown amber until then) */
-static void tempo_next(int bpm_x10)
+/* half time / normal / double time: from the next bar (shown amber until then), the tempo and the clock as
+ * they are, so it works following a MIDI clock too */
+static void time_next(int t)
 {
-    st.tempo = (unsigned)clamp(bpm_x10, JUNGLE_BPM_MIN_X10, JUNGLE_BPM_MAX_X10);
-    jungle_tempo_next(st.tempo);
+    static const char *const NAME[3] = {"HALF TIME", "NORMAL", "DOUBLE TIME"};
+    if (t < -1 || t > 1) {
+        app_say("TIME", t < 0 ? "HALF ALREADY" : "DOUBLE ALREADY");
+        return;
+    }
+    jungle_time_next(t);
+    app_say("TIME", NAME[t + 1]);
     ui.redraw = 1;
+}
+
+/* the connections page as a list: the Bluetooth devices found (or the one connected; "LOOKING" while none), then
+ * the USB port. SELECT moves the cursor, SAVE does what the row's action says */
+static int link_devrows(void) { return btdev_busy() || plat_ble_linked() ? 1 : btdev_count() ? btdev_count() : 1; }
+static int link_usb_row(void) { return link_devrows(); }
+static int link_ui_row(void) { return link_devrows() + 1; }   /* the screen's flashes on / off */
+static int link_bt_row(void) { return link_devrows() + 2; }   /* the last (Amenity+): Bluetooth on / off */
+static const char *link_action(void)
+{
+    if (ui.link_row >= link_bt_row())
+        return bt_off ? "TURN ON" : "TURN OFF";
+    if (ui.link_row == link_ui_row())
+        return st.calm ? "FLASHES ON" : "FLASHES OFF";
+    if (bt_off && ui.link_row < link_usb_row())
+        return "";
+    if (ui.link_row == link_usb_row())
+        return plat_usb_host_state() == USBH_OFF ? "HOST" : "DEVICE";
+    return btdev_busy() ? "LET GO" : plat_ble_linked() ? "" : btdev_count() ? "CONNECT" : "";
+}
+static void link_enter(void)
+{
+    if (ui.link_row >= link_bt_row()) {
+        bt_off = !bt_off;
+        plat_ble_enable(!bt_off);
+        dev_dirty = 1;                       /* kept at the next stop (a flash write silences the FM-1 a moment) */
+        app_say("BLUETOOTH", bt_off ? "OFF" : "ON");
+        return;
+    }
+    if (bt_off && ui.link_row < link_usb_row())
+        return;
+    if (ui.link_row == link_ui_row()) {
+        st.calm = !st.calm;
+        ui.spark_t = ui.pop_t = ui.flip_t = ui.glitch_t = ui.warp_t = 0;
+        app_say("SCREEN", st.calm ? "FLASHES OFF" : "FLASHES ON");
+        return;
+    }
+    if (ui.link_row == link_usb_row()) {
+        plat_usb_host(plat_usb_host_state() == USBH_OFF);
+        return;
+    }
+    if (btdev_busy() || (btdev_count() && !plat_ble_linked())) {
+        int ev;
+        if (!btdev_busy())
+            btdev_choose(ui.link_row);
+        ev = btdev_save();
+        app_say(ev == BTDEV_CONNECTING ? "CONNECTING" : "BLUETOOTH", ev == BTDEV_CONNECTING ? upper(btdev_name()) : btdev_word(ev));
+    }
 }
 
 static void keys_input(uint32_t keys, uint32_t btn)
@@ -648,6 +764,15 @@ static void buttons_input(uint32_t btn, uint32_t now)
 {
     uint32_t pressed = btn & ~ui.btn, released = ui.btn & ~btn;
 #define PRESSED(b) (pressed >> (b) & 1u)
+    static uint8_t edit_used;                /* (Amenity+: EDIT is a modifier too, EDIT + HOME / GLO / a slot: not a tap) */
+    if (PRESSED(B_EDIT))
+        ui.edit_t = now, edit_used = 0;
+    else if ((btn >> B_EDIT & 1u) && pressed)
+        edit_used = 1;
+    if ((released >> B_EDIT & 1u) && now - ui.edit_t < 400u && !edit_used)   /* a tap: the connections page, or back */
+        st.page = st.page == PAGE_LINK ? PAGE_MAIN : PAGE_LINK;
+    if (PRESSED(B_SAVE) && st.page == PAGE_LINK)             /* enter: the row's action */
+        link_enter();
     if (PRESSED(B_FX))
         st.fx_used = 0;
     if ((released >> B_FX & 1u) && !st.fx_used) {   /* on Facility's page: its sends (F6a); else the break's effects */
@@ -661,7 +786,9 @@ static void buttons_input(uint32_t btn, uint32_t now)
     if ((released >> B_ENV & 1u) && !st.env_used)   /* a tap: the EQ page; held with a white key: the slots */
         st.page = st.page == PAGE_EQ ? PAGE_MAIN : PAGE_EQ;
     if (PRESSED(B_PLAY)) {
-        if (st.external)
+        if (st.external && jungle_clock_coasting())
+            jungle_clock_release();          /* the clock went quiet without a Stop: PLAY stops */
+        else if (st.external)
             app_say("EXTERNAL", "MIDI CLOCK");
         else {
             st.playing = !st.playing;
@@ -688,7 +815,7 @@ static void buttons_input(uint32_t btn, uint32_t now)
         static const uint8_t MUTE_BTN[TRACKS] = {B_HOME, B_SAVE, B_ARP, B_SEQ};
         unsigned t;
         for (t = 0; t < TRACKS; t++)
-            if (PRESSED(MUTE_BTN[t]) && !(t == TRK_BREAK && (btn >> B_EDIT & 1u)))
+            if (PRESSED(MUTE_BTN[t]) && !(t == TRK_BREAK && (btn >> B_EDIT & 1u)) && st.page != PAGE_LINK)   /* (there SAVE enters) */
                 mute_toggle(t, btn);
     }
     if (PRESSED(B_LFO))
@@ -698,26 +825,26 @@ static void buttons_input(uint32_t btn, uint32_t now)
         st.page = PAGE_MAIN;
         jungle_variation(0);
         jungle_warp(0);
+        jungle_filter(st.filter = 64);
+        jungle_filter_resonance(st.filter_q = Q_FLAT);
         jungle_straight();
         app_say("STRAIGHT", "BREAK");
     }
-    /* halve / double from the next beat, only when it stays in range (else it would not be half or double);
-     * with SEL held, 0.1 BPM down / up */
-    if (PRESSED(B_OCTDN) && !st.external) {
-        if (btn >> B_SEL & 1u)
-            set_tempo((int)st.tempo - 1);
-        else if (st.tempo / 2u >= JUNGLE_BPM_MIN_X10)
-            tempo_next((int)st.tempo / 2);
-        else
-            app_say("MIN", "40 BPM");
+    /* half time / double time from the next bar, with or without a MIDI clock; with SEL held, 0.1 BPM down / up
+     * (the internal clock only) */
+    if (PRESSED(B_OCTDN)) {
+        if (btn >> B_SEL & 1u) {
+            if (!st.external)
+                set_tempo((int)st.tempo - 1);
+        } else
+            time_next(jungle_time_target() - 1);
     }
-    if (PRESSED(B_OCTUP) && !st.external) {
-        if (btn >> B_SEL & 1u)
-            set_tempo((int)st.tempo + 1);
-        else if (st.tempo * 2u <= JUNGLE_BPM_MAX_X10)
-            tempo_next((int)st.tempo * 2);
-        else
-            app_say("MAX", "320 BPM");
+    if (PRESSED(B_OCTUP)) {
+        if (btn >> B_SEL & 1u) {
+            if (!st.external)
+                set_tempo((int)st.tempo + 1);
+        } else
+            time_next(jungle_time_target() + 1);
     }
 #undef PRESSED
     if (pressed | released)
@@ -890,14 +1017,19 @@ static void encoders_input(uint32_t btn, uint32_t now)
         facility_encoders(e, now, btn);
         return;
     }
-    if (e[EN_SELECT] && !st.external)        /* SELECT: the tempo, 1 BPM a detent (2 turned fast), 0.1 with SEL */
+    if (e[EN_SELECT] && st.page == PAGE_LINK) {   /* on the connections page: the cursor */
+        int row = (int)ui.link_row + (e[EN_SELECT] > 0 ? 1 : -1), last = link_bt_row();
+        ui.link_row = (uint8_t)(row < 0 ? 0 : row > last ? last : row);
+    } else if (e[EN_SELECT] && !st.external)   /* SELECT: the tempo, 1 BPM a detent (2 turned fast), 0.1 with SEL */
         set_tempo((int)st.tempo + e[EN_SELECT] * ((btn >> B_SEL & 1u) ? 1 : e[EN_SELECT] > 2 || e[EN_SELECT] < -2 ? 20 : 10));
     if (e[EN_PRESET] && breaks_count()) {        /* PRESET: the next or the previous break, round */
         int n = (int)breaks_count(), next = ((int)st.brk + e[EN_PRESET]) % n;
         select_break((unsigned)(next < 0 ? next + n : next));
         app_say("BREAK", break_at(st.brk)->name);
     }
-    if (st.page == PAGE_EQ) {
+    if (st.page == PAGE_LINK) {
+        /* (the page's knobs rest: SELECT and SAVE work it) */
+    } else if (st.page == PAGE_EQ) {
         for (k = 0; k < 4; k++)
             if (e[EN_K1 + k]) {
                 st.eq_db[k] = clamp(st.eq_db[k] + e[EN_K1 + k], -12, 12);
@@ -938,8 +1070,9 @@ static void encoders_input(uint32_t btn, uint32_t now)
 static void clock_follow(uint32_t now)
 {
     unsigned locked = clock_bpm;
-    if (clock_ext != st.external) {
+    if (clock_ext != st.external || jungle_clock_coasting() != st.coasting) {
         st.external = clock_ext;
+        st.coasting = (uint8_t)jungle_clock_coasting();
         ui.redraw = 1;
     }
     if (!st.external)
@@ -984,6 +1117,8 @@ static void lights(void)
                 btn |= 1u << MUTE_BTN[t];
         }
     }
+    if (st.page == PAGE_LINK)
+        btn |= 1u << B_EDIT;
     if (step >= 0)
         keys |= 1u << WHITE[(unsigned)step / 2u];
     if (slice >= 0) {
@@ -1430,6 +1565,71 @@ static void draw_battery(int32_t x1, uint32_t now)
     cv_text(x, 17, &FONT_XS, t, c);
 }
 
+/* the connections page (EDIT): Bluetooth MIDI devices (lib/btdev: the scan while it is up) and the USB port's role
+ * (DEVICE, attached to a computer, or HOST to a MIDI device), as a list: SELECT moves the cursor, SAVE enters. The
+ * MIDI clock goes to all of them; a Start from any of them is followed. */
+static void link_row(int32_t y, int row, const char *label, const char *text, uint16_t c)
+{
+    int on = ui.link_row == row;
+    if (label)
+        cv_text(6, y + 3, &FONT_XS, label, C_GRAY);
+    if (on)
+        cv_text(34, y, &FONT_S, ">", C_CYAN);
+    cv_text(44, y, &FONT_S, text, on ? C_CYAN : c);
+}
+static void link_arrow(int32_t y, int up)   /* a 9 x 5 triangle at the right edge */
+{
+    int32_t r;
+    for (r = 0; r < 5; r++)
+        cv_rect(222 + (up ? 4 - r : r), y + r, 1 + 2 * (up ? r : 4 - r), 1, C_GRAY);
+}
+static void draw_link(void)
+{
+    char t[40], name[24];
+    int n = btdev_count(), u = plat_usb_host_state(), rows = link_devrows(), first, i, y = 40;
+    first = ui.link_row < rows ? (int)ui.link_row : rows - 1;   /* one device row (Amenity+: RADIO takes the 2nd's
+                                                                  * room), the cursor's; arrows say there are more */
+    first = first < 0 ? 0 : first;
+    if (bt_off) {
+        link_row(y, 0, "BT", "OFF", C_GRAY);
+        y += 16;
+    } else if (btdev_busy()) {
+        t[0] = 0;
+        text_cat(t, upper(btdev_name()));
+        text_cat(t, btdev_ready() ? "  CONNECTED" : "  CONNECTING");
+        link_row(y, 0, "BT", t, btdev_ready() ? C_GREEN : C_ORANGE);
+        y += 16;
+    } else if (plat_ble_linked()) {          /* the other side connected to us (its name is not known here) */
+        link_row(y, 0, "BT", "CONNECTED", C_GREEN);
+        y += 16;
+    } else if (!n) {
+        link_row(y, 0, "BT", "LOOKING...", C_GRAY);
+        y += 16;
+    } else {
+        for (i = first; i < first + 1 && i < n; i++, y += 16)
+            if (btdev_found(i, name, 0))
+                link_row(y, i, "BT", upper(name), C_WHITE);
+        if (first > 0)                       /* more devices above / below: a small arrow at the right */
+            link_arrow(40 + 2, 1);
+        if (first + 1 < n)
+            link_arrow(40 + 8, 0);
+    }
+    /* (USB and UI right under the last BT row) */
+    if (u == USBH_OFF)
+        link_row(y, rows, "USB", "DEVICE", C_WHITE);
+    else if (u == USBH_CONNECTED) {
+        const char *dev = upper(plat_usb_host_name());
+        t[0] = 0;
+        text_cat(t, "HOST TO ");
+        text_cat(t, dev[0] ? dev : "A DEVICE");
+        t[24] = 0;                                   /* (what fits) */
+        link_row(y, rows, "USB", t, C_GREEN);
+    } else
+        link_row(y, rows, "USB", "HOST - LOOKING", C_ORANGE);
+    link_row(y + 16, rows + 1, "UI", st.calm ? "FLASHES OFF" : "FLASHES ON", st.calm ? C_GRAY : C_WHITE);
+    link_row(y + 32, rows + 2, "RF", bt_off ? "BLUETOOTH OFF" : "BLUETOOTH ON", bt_off ? C_GRAY : C_WHITE);
+}
+
 static void draw(void)
 {
     char t[24];
@@ -1453,7 +1653,7 @@ static void draw(void)
                                              : cv_text(6, 2, &FONT_M, APP_NAME, C_CYAN);
         if (st.external && !(ui.btn >> B_EDIT & 1u))   /* (EDIT held: the meter's place) */
             cv_text(x + 6, 4, &FONT_XS, "EXT", C_GREEN);
-        if (FM1B_BLE && !(ui.btn >> B_EDIT & 1u))
+        if (FM1B_BLE && !bt_off && !(ui.btn >> B_EDIT & 1u))
             cv_text(x + 6, 17, &FONT_XS, "BLE", plat_ble_connected() ? C_HI : C_DIM);
         if (ui.btn >> B_EDIT & 1u) {         /* EDIT held: how busy the audio is */
             t[0] = 0;
@@ -1484,10 +1684,17 @@ static void draw(void)
                 cv_text(xc - 6 - text_w(&FONT_XS, u), 17, &FONT_XS, u, m.shed ? C_ORANGE : C_GRAY);
             }
         } else {
+            int tm = jungle_time_target();
+            int32_t tx;
             tenths_text(st.tempo, t);
-            int32_t xt = 234 - text_w(&FONT_L, t);
-            cv_text(xt, 1, &FONT_L, t, jungle_tempo_pending() ? C_ORANGE : C_WHITE);
-            draw_battery(xt - 6, now);
+            tx = 234 - text_w(&FONT_L, t);
+            cv_text(tx, 1, &FONT_L, t, C_WHITE);
+            if (tm || jungle_time_pending()) {   /* half / double time beside the tempo: amber until it comes in */
+                const char *lb = tm < 0 ? "1/2X" : tm > 0 ? "2X" : "1X";
+                tx -= 4 + text_w(&FONT_XS, lb);
+                cv_text(tx, 4, &FONT_XS, lb, jungle_time_pending() ? C_ORANGE : C_CYAN);
+            }
+            draw_battery(tx - 6, now);
         }
     }
     cv_blit(0, 0);
@@ -1565,7 +1772,9 @@ static void draw(void)
     else if (jungle_instant_active()) {      /* the first of them by name, + if there are more */
         unsigned fx = jungle_instant_active(), k = fx & 1u ? 0u : fx & 2u ? 1u : fx & 4u ? 2u : 3u;
         state_name(INSTANT_NAME[k], fx & ~(1u << k) ? "+" : "", now);
-    } else if (st.external && !jungle_playing())
+    } else if (st.external && st.coasting && jungle_playing())
+        cv_text(6, 0, &FONT_M, "NO CLOCK: ON", C_ORANGE);   /* going on at the clock's tempo; PLAY stops */
+    else if (st.external && !jungle_playing())
         cv_text(6, 0, &FONT_M, "EXT: WAITING", C_GREEN);
     else
         cv_text(6, 0, &FONT_M, jungle_playing() ? "PLAYING" : "STOPPED", jungle_playing() ? C_GREEN : C_GRAY);
@@ -1588,6 +1797,8 @@ static void draw(void)
     }
     if (st.page == PAGE_FACILITY)
         facility_knobs();
+    else if (st.page == PAGE_LINK)
+        draw_link();
     else if (st.page == PAGE_EQ) {
         static const char *const BAND[4] = {"LOW", "LO-MID", "HI-MID", "HIGH"};
         for (i = 0; i < 4u; i++) {
@@ -1654,7 +1865,7 @@ static void draw(void)
     }
     {
         const char *hint = st.page == PAGE_EQ ? "EQ: ENV = BACK" : st.page == PAGE_FX ? "FX: FX = BACK" :
-                           "HOLD WHITE = ROLL";
+                           st.page == PAGE_LINK ? "SELECT=MOVE  EDIT=BACK" : "HOLD WHITE = ROLL";
         char fh[40];
         if (st.page == PAGE_FACILITY) {
             facility_hint(fh);
@@ -1665,9 +1876,123 @@ static void draw(void)
         if (sl.dirty)
             hint = "SLOT SAVED: WRITES AT STOP";
         cv_text(234 - text_w(&FONT_XS, hint), 104, &FONT_XS, hint, C_GRAY);
+        if (st.page == PAGE_LINK && link_action()[0]) {   /* what SAVE does on the row: "SAVE=CONNECT" */
+            char a[24] = "SAVE=";
+            text_cat(a, link_action());
+            cv_text(6, 104, &FONT_XS, a, C_CYAN);
+        }
     }
     cv_blit(0, 114);
 }
+
+#ifdef APP_HOST_REBOOT
+void app_host_reboot(void)                  /* the host's "reboot": RAM forgotten as on a power-on (the store kept) */
+{
+    unsigned k;
+    st.tempo = 1600, st.rhythm = st.warp = st.feedback = st.lofi = st.saturation = st.compression = st.brk = 0;
+    st.filter = 64, st.root = 4, st.filter_q = Q_FLAT, st.transpose = 0;
+    st.playing = st.frozen = st.auto_roll = st.page = st.external = st.coasting = st.calm = 0;
+    for (k = 0; k < 4u; k++)
+        st.eq_db[k] = 0;
+}
+#endif
+#ifdef APP_HOST_EXPECT
+int app_expect(const char *what, int *got)
+{
+    static const struct { const char *n; const void *v; int sign; } T[] = {
+        {"tempo", &st.tempo, 0}, {"brk", &st.brk, 0}, {"feedback", &st.feedback, 0}, {"filter", &st.filter, 0},
+        {"lofi", &st.lofi, 0}, {"warp", &st.warp, 0}, {"calm", &st.calm, 2}, {"playing", &st.playing, 2}, {"eq0", &st.eq_db[0], 1}, {"transpose", &st.transpose, 1}};
+    unsigned i;
+    if (!strcmp(what, "engine_playing")) {
+        *got = jungle_playing();
+        return 1;
+    }
+    if (!strcmp(what, "external")) {             /* an outside clock leads (running, armed or just stopped) */
+        *got = clock_ext;
+        return 1;
+    }
+    if (!strcmp(what, "coasting")) {             /* following, but the pulses stopped: going on alone */
+        *got = jungle_clock_coasting();
+        return 1;
+    }
+    if (!strcmp(what, "behind_abs")) {           /* how far the break was off the clock's line, last block (ticks) */
+        int b = jungle_behind_count ? jungle_behind_log[(jungle_behind_count - 1u) % JUNGLE_LOG_N] : 0;
+        *got = (b < 0 ? -b : b) / 16;
+        return 1;
+    }
+    if (!strcmp(what, "seq")) {
+        *got = st.auto_roll;
+        return 1;
+    }
+    for (i = 0; i < sizeof T / sizeof T[0]; i++)
+        if (!strcmp(what, T[i].n)) {
+            *got = T[i].sign == 2 ? *(const uint8_t *)T[i].v : T[i].sign ? *(const int *)T[i].v : (int)*(const unsigned *)T[i].v;
+            return 1;
+        }
+    return 0;
+}
+#endif
+
+#ifdef PLAT_HOST
+#include <string.h>
+#endif
+/* the splash (APP_SPLASH): the logo (assets/splash.png, coded by tools/jungle/make_splash.py), two bands of 120 rows
+ * through the canvas, the version written under it */
+#if __has_include("../build/jungle/splash.inc")
+#include "../build/jungle/splash.inc"
+void app_splash(void)
+{
+    uint32_t at = 0, left = 0, lit = 0, band, y, x;
+    uint8_t ix = 0;
+    for (band = 0; band < 2u; band++) {
+        cv_begin(240, 120, C_BLACK);
+        for (y = 0; y < 120u; y++)
+            for (x = 0; x < 240u; x++) {
+                if (!left) {                     /* the next run or the next literals */
+                    uint8_t n = at < sizeof SPLASH_RLE ? SPLASH_RLE[at++] : 0u;
+                    lit = n >= 128u;
+                    left = lit ? n - 127u : n + 1u;
+                    if (!lit)
+                        ix = at < sizeof SPLASH_RLE ? SPLASH_RLE[at++] : 0u;
+                }
+                if (lit)
+                    ix = at < sizeof SPLASH_RLE ? SPLASH_RLE[at++] : 0u;
+                left--;
+                cv_pset((int32_t)x, (int32_t)y, SPLASH_PAL[ix]);   /* (256 entries: any index) */
+            }
+        if (band == 1u) {
+            char v[24] = "";
+            if (APP_VERSION[0] >= '0' && APP_VERSION[0] <= '9')
+                text_cat(v, "V");
+            text_cat(v, APP_VERSION);
+            cv_text((240 - text_w(&FONT_XS, v)) / 2, 84, &FONT_XS, v, C_GRAY);
+        }
+        cv_blit(0, band * 120u);
+    }
+}
+#endif
+
+#ifdef APP_HOST_CMD
+/* the host's own commands: "splash" draws the boot screen (the simulator's boot skips it); "delete N" deletes own
+ * slot N as the breaks page does (its frame to app_usb_cmd) */
+int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, const char *d)
+{
+    (void)b, (void)c, (void)d;
+#ifdef APP_SPLASH
+    if (!strcmp(cmd, "splash")) {
+        app_splash();
+        return 1;
+    }
+#endif
+    if (!strcmp(cmd, "delete") && a) {
+        uint8_t f[8] = {0, 0x59, CMD_DELETE, 1, 0, 0, (uint8_t)(*a - '0'), 0};
+        f[7] = (uint8_t)~f[6];
+        app_usb_cmd(f, sizeof f);
+        return 1;
+    }
+    return 0;
+}
+#endif
 
 void app_ui_init(void)
 {
@@ -1686,6 +2011,37 @@ void app_frame(void)
     input();
     slots_frame();
     music_cpu_hint(plat_cpu_pct());          /* the governor: a voice back only when there is room (Amenity+ OPT) */
+    {   /* the connections: the scan while the page is up, what happened (said, and the page drawn again) */
+        static int last_n = -1, last_u = -1, last_pick = -1, last_usb_row = -1, last_in = -1;
+        int ev, n, u;
+        btdev_page(st.page == PAGE_LINK && !bt_off);   /* (Bluetooth off: no scan, the radio quiet) */
+        while ((ev = btdev_event()) != BTDEV_NONE) {
+            app_say("BLUETOOTH", ev == BTDEV_COMPUTER ? "CONNECTED" : ev == BTDEV_COMPUTER_GONE ? "DISCONNECTED" :
+                                 btdev_word(ev));   /* (the other side: a computer, or another FM-1) */
+            ui.redraw = 1;
+        }
+        switch (plat_usb_host_msg()) {
+        case USBH_MSG_ON: app_say("USB", "HOST"); break;
+        case USBH_MSG_OFF: app_say("USB", "DEVICE"); break;
+        case USBH_MSG_MIDI: app_say("USB HOST TO", plat_usb_host_name()[0] ? upper(plat_usb_host_name()) : "A DEVICE"); break;
+        case USBH_MSG_NOMIDI: app_say("USB", "NOT A MIDI DEVICE"); break;
+        case USBH_MSG_LOW: app_say("USB", "NEEDS POWER"); break;
+        case USBH_MSG_LOST: app_say("USB", "DEVICE LOST"); break;
+        default: break;
+        }
+        n = btdev_count(), u = plat_usb_host_state();
+        if (n != last_n || u != last_u || btdev_pick() != last_pick || plat_ble_linked() != last_in) {
+            last_n = n, last_u = u, last_pick = btdev_pick(), last_in = plat_ble_linked();
+            ui.redraw = 1;
+        }
+        if (last_usb_row >= 0 && ui.link_row >= last_usb_row)   /* on USB or UI: it stays there as devices come */
+            ui.link_row = (uint8_t)(link_usb_row() + (ui.link_row - last_usb_row));   /* (USB, UI or RADIO) */
+        if (ui.link_row > link_bt_row())
+            ui.link_row = (uint8_t)link_bt_row();
+        if (dev_dirty && !jungle_playing())
+            settings_save();
+        last_usb_row = link_usb_row();
+    }
     if (xruns != last_xruns) {               /* the render ran late: say so, as v1 did */
         if (last_xruns)
             app_say("AUDIO", "OVERLOAD");
@@ -1735,6 +2091,8 @@ void app_frame(void)
                 ui.spark_lv = 40u;
             }
         }
+        if (st.calm)                         /* the flashes off: none of them starts */
+            ui.spark_t = ui.pop_t = ui.flip_t = ui.glitch_t = ui.warp_t = 0;
         if ((ui.spark_t && now - ui.spark_t < ANIM_MS + 40u) || (ui.flip_t && now - ui.flip_t < ANIM_MS + 40u) ||
             (ui.glitch_t && now - ui.glitch_t < ANIM_MS + 40u) || (ui.warp_t && now - ui.warp_t < ANIM_MS + 40u))
             ui.redraw = 1;                   /* (and one frame after, to clear it) */
@@ -1750,9 +2108,9 @@ void app_frame(void)
         last_instant = instant;
         ui.redraw = 1;
     }
-    {                                        /* a halved / doubled tempo came in: white again */
+    {                                        /* half / double time came in: no longer amber */
         static unsigned last_pending;
-        unsigned p = jungle_tempo_pending();
+        unsigned p = jungle_time_pending();
         if (p != last_pending) {
             last_pending = p;
             ui.redraw = 1;

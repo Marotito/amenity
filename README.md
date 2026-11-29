@@ -50,14 +50,15 @@ can add four of your own from a web page.
 | **K3 WARP** | How many hits the pattern warps: two in three STRETCH (purple on the screen), one in three half speed, an octave down (blue). |
 | **K4 FILTER** | DJ filter: left low-pass, middle off, right high-pass. |
 | **SELECT** | Tempo, 1 BPM a detent (2 when turned fast); hold **SEL** for 0.1 BPM. 40 to 320 BPM. |
-| **OCT− / OCT+** | Halve / double the tempo on the next beat (amber until then). With **SEL** held: 0.1 BPM down / up. |
+| **OCT− / OCT+** | **Half time / double time**: the break runs at half or twice the tempo from the next bar, its first step on a 1 (1/2X or 2X beside the tempo, amber until then), while the tempo, the MIDI clock out and an external clock stay as they are. With **SEL** held: 0.1 BPM down / up. |
 | **PRESETS** | The break: the built-in ones, then yours. A new break takes over from the next hit. |
 | **ALGORITHM** | Transpose the whole break down, up to an octave. |
 | **SEQ** | Fill mode: every phrase ends with a random effect from the white keys or the top three black keys, from 8, 4 or 2 steps before the end; one fill in four also sweeps the filter. |
 | **REC** | Freeze: keep the current pattern instead of a new one each phrase. |
-| **HOME** | Back to the straight break (variation and warp to zero, main page). |
+| **HOME** | Back to the straight break (variation and warp to zero, the filter off, main page). |
 | **ENV** | EQ page: K1–K4 low (100 Hz shelf), low-mid (500 Hz), high-mid (2.5 kHz), high (8 kHz shelf), ±12 dB. ENV again to go back. |
 | **FX** (tap) | FX page: K1 saturation, K2 compression, K3 LO-FI (sample rate and bits together, like an early sampler). FX again to go back. |
+| **EDIT** (tap) | The connections page: see [Connections](#connections). |
 | **EDIT** (hold) | How busy the audio is (CPU). |
 | **MASTER** | Volume. |
 
@@ -69,20 +70,71 @@ The sound chain: break (with stretch) → lo-fi → feedback → EQ → saturati
 compression → DJ filter. Each effect is level-matched, so turning it up
 changes the character, not the loudness.
 
-Settings are not saved: Amenity starts at 160 BPM on the Amen at every
-power-on. Your own breaks and their order are kept.
+Your settings are kept over a power-off: the break, the tempo, every knob
+(EQ and FX pages too), the transpose, the feedback root, SEQ and the
+flashes on or off. They are saved when you stop the sequencer, or two
+seconds after a change while it stands still (never while it plays: a save
+pauses the sound for a moment). PLAY, REC and half / double time start
+fresh. Your own breaks and their order are kept too.
 
 ### MIDI clock
 
 Amenity follows MIDI clock from USB, Bluetooth or the TRS input. A **Start**
 from your DAW or drum machine starts the break at step 1, **Continue** carries
-on where it stopped, and **Stop** (or half a second without clock) stops it.
-It follows only the device that sent Start. While it follows, the screen shows
-**EXT**, the tempo shown is the one it measures, and PLAY and the tempo
-controls rest.
+on where it stopped, and **Stop** stops it. It follows only the device that
+sent Start. While it follows, the screen shows **EXT**, the tempo shown is the
+one it measures, and PLAY and the tempo controls rest; OCT− / OCT+ still set
+half time or double time against it.
+
+If the clock stops without a Stop (a Bluetooth dropout, a computer that
+hangs), the break does not stop: after half a second **EXT** turns orange and
+the screen says **NO CLOCK: ON**, and the break goes on at the measured tempo.
+When the clock comes back, Amenity picks it up again where the sender is now,
+without a new Start. A Stop from the sender, a new Start or **PLAY** stops it.
 
 Playing on its own clock, Amenity sends Start, clock (24 per beat) and Stop
 over USB and Bluetooth, so other gear can follow it.
+
+**MIDI THRU (daisy chain):** everything that comes in (notes, CC, clock,
+Start and Stop; not SysEx) goes straight on to the other outs, never back
+where it came from: the TRS jack to USB and Bluetooth, USB to Bluetooth,
+Bluetooth to USB. So a drum machine on the TRS jack, or your DAW over USB,
+can lead Amenity and a second FM-1 over Bluetooth at the same time. While
+Amenity plays on its own clock, incoming clock pulses are not passed on (its
+own go out instead), so nothing downstream gets a double clock.
+
+### Connections
+
+Tap **EDIT** for the connections page, a list: the Bluetooth MIDI devices
+around (it looks for them while the page is up), then the USB port. **SELECT**
+moves the cursor, **SAVE** does what the bottom line says (SAVE=...):
+
+- on a Bluetooth device: **CONNECT**, or **LET GO** of the one connected;
+- on USB: **HOST** or **DEVICE** (see below).
+- on UI: **FLASHES OFF** for a still screen (no glow, pops, shakes or ripples when
+  something starts), **FLASHES ON** again. Kept with the other settings.
+
+The MIDI clock goes to everything connected, and a Start from any of them is
+followed. Whichever one you press PLAY on leads, and the others follow.
+
+**Two FM-1s over Bluetooth:** connect from one of them only. One connection
+carries clock, Start and Stop both ways, so either FM-1 can lead. This works
+with any fm1-base firmware on the other FM-1. While the FM-1 is connected to a
+Bluetooth device, a computer cannot connect to it over Bluetooth (USB still
+works).
+
+**USB DEVICE or HOST:** this is only about the USB port, not Bluetooth.
+
+- **DEVICE** (the normal setting): the FM-1 is plugged into a computer, for
+  your DAW, the installer and the breaks page.
+- **HOST**: the FM-1 takes the computer's place for whatever is plugged into
+  it, such as a USB-MIDI keyboard, a drum machine or a second FM-1. They
+  share clock and notes over the cable without a computer, which can be
+  steadier than Bluetooth. The screen shows **HOST TO** and the device's name.
+  The FM-1 gives no power to a USB device, so put a powered hub between them.
+  A second FM-1 must run firmware that follows USB-MIDI clock.
+
+After a power-on USB is a DEVICE again. Tap EDIT again to go back.
 
 ## Installing
 
@@ -137,6 +189,20 @@ build time; those copies never go into git.
 Delete any of the folders in `assets/third-party/` and build as below: the
 missing breaks are left out (`tools/jungle/breaks.txt` lists them). With none,
 Amenity has no built-in break and plays only breaks you send it.
+
+### When it crashes
+
+Amenity keeps a record of its crashes, also across power-offs. To send it
+in, connect the FM-1 by USB and run, in a copy of this repository with its
+submodules (`git clone --recursive`, Python with mido and python-rtmidi):
+
+```
+python base/tools/fm1_remote.py log
+```
+
+and send what it prints with the version you run and what you were doing
+(MIDI clock, Bluetooth, which controls). Right after a crash, before
+switching off, it also has the registers of the last crashes.
 
 ## Building
 

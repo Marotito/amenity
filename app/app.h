@@ -8,11 +8,27 @@
 
 #define APP_NAME "AMENITY"
 #define APP_SPLASH_RGB RGB(60, 200, 235)
+#if __has_include("../build/jungle/splash.inc")
+#define APP_SPLASH                       /* the logo (assets/splash.png) and the version: app_splash, app.c */
+void app_splash(void);
+#endif
 #define APP_BLOCK 256u                   /* frames per audio block: 5.8 ms at 44.1 kHz */
 #define APP_TICK                         /* app_tick: MIDI clock in and out, 1 kHz */
 #define APP_USB_CMD                      /* app_usb_cmd: your own breaks from the breaks page (user_breaks.c) */
 #define APP_OVERLOAD                     /* app_overload: a block over 90 % of its time: Facility's FM6 voices give way */
 #define APP_BATTERY_RAW                  /* Amenity+: plat_battery_raw, for the header's battery % (battery_pct) */
+int app_ble_at_boot(void);
+#define APP_BLE_AT_BOOT app_ble_at_boot()   /* Amenity+: Bluetooth off kept over a power-off (the connections page) */
+#define APP_BTDEV                        /* Bluetooth MIDI devices (lib/btdev.h): the connections page (EDIT) */
+#ifdef PLAT_HOST
+#define APP_HOST_REBOOT                  /* the host's "reboot" forgets the settings in RAM (the persistence test) */
+void app_host_reboot(void);
+#define APP_HOST_EXPECT                  /* expect tempo / brk / feedback / filter / lofi / eq0 / transpose / seq */
+int app_expect(const char *what, int *got);
+#define APP_HOST_CMD                     /* "splash" (the boot screen), "delete N" (an own slot, as the page) */
+int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, const char *d);
+#endif
+#define APP_USB_HOST_NAME                /* the USB device hosted, by its own name: HOST TO FMLARYNX */
 
 /* the store: the app's objects, the panel calibration (the platform's) and Bluetooth's address and pairing among
  * them, and their flash offsets */

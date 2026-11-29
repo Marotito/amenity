@@ -63,10 +63,13 @@ void jungle_play(unsigned on);
 /* Mixed into the random generator at the next start (e.g. a millisecond clock). */
 void jungle_seed(uint32_t seed);
 void jungle_tempo(unsigned bpm_x10);
-/* The same from the next beat (halve, double): at once while stopped. jungle_tempo_pending: the tempo waiting,
- * 0 for none. */
-void jungle_tempo_next(unsigned bpm_x10);
-unsigned jungle_tempo_pending(void);
+/* Half time / double time: the break runs at the tempo times 2^t (t -1, 0, 1), from the clock's next bar (at once while
+ * stopped), with an internal clock or following a MIDI clock; the tempo shown and the clock out stay.
+ * jungle_time: the time now; jungle_time_target: the one waiting, else now; jungle_time_pending: one waits. */
+void jungle_time_next(int t);
+int jungle_time(void);
+int jungle_time_target(void);
+unsigned jungle_time_pending(void);
 unsigned jungle_tempo_x10(void);
 /* 0..127. Variation and the SEQ fill apply from the next pattern. Variation also flips a bar now and then: on
  * the "and" of beat 3 the break starts again from the top (one bar in four at the middle of the knob). */
@@ -150,13 +153,17 @@ unsigned jungle_filter_now(void);
  * status here (F8 clock, FA start, FB continue, FC stop) with the input it
  * came from and the time it was read (JUNGLE_TICK_HZ). After a Start or
  * Continue the break follows the clock: 24 pulses a beat, the first pulse
- * after Start on step 1; half a second without pulses hands back to the
- * internal clock. Call jungle_clock after each pass's MIDI: it takes the
- * pulses read in that pass. jungle_clock (with the time now) reports 1 while
- * it follows, and the tempo it has found (BPM x 10), for the panel to show
- * and to set the break's speed with (jungle_tempo). */
+ * after Start on step 1. Half a second without pulses does not stop it: the
+ * break goes on at the tempo found (coasting) until the pulses come back (it
+ * rejoins them where the sender is), a Stop, a Start, or jungle_clock_release
+ * (PLAY). Call jungle_clock after each pass's MIDI: it takes the pulses read
+ * in that pass. jungle_clock (with the time now) reports 1 while it follows,
+ * and the tempo it has found (BPM x 10), for the panel to show and to set the
+ * break's speed with (jungle_tempo). */
 void jungle_midi_realtime(unsigned status, unsigned from, uint32_t t);
 int jungle_clock(unsigned *bpm_x10, uint32_t now);
+int jungle_clock_coasting(void);   /* 1: following, but no pulses for half a second: going on alone */
+void jungle_clock_release(void);   /* while coasting: stop following (the break stops) */
 /* MIDI clock out, the other way round: while the internal clock plays, the
  * audio interrupt passes Start, 24 pulses a beat and Stop here, each with
  * the time it is due (JUNGLE_TICK_HZ), for the app to send then. */
