@@ -7,7 +7,7 @@ name: Amenity+ dev build
 
 on:
   push:
-    branches: [amenity-plus]
+    branches: [amenity-plus, 'checkpoint/**']   # checkpoint/*: a platform change built to try, the site untouched
   workflow_dispatch:
 
 permissions:
@@ -16,7 +16,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: amenity-plus-dev
+  group: amenity-plus-dev-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -61,7 +61,7 @@ jobs:
           "$RUNNER_TEMP/emsdk/emsdk" activate 6.0.10
       - name: Firmware, emulator and site (installer included)
         env:
-          VERSION: 2.0.1-dev${{ github.run_number }}
+          VERSION: 2.0.1-dev${{ github.run_number }}${{ github.ref != 'refs/heads/amenity-plus' && 'cp' || '' }}
         run: |
           set -euo pipefail
           # a release-style build: the installer checks the package's identity, and the FM-1 shows the version,
@@ -91,6 +91,7 @@ jobs:
           path: build/site
 
   deploy:
+    if: github.ref == 'refs/heads/amenity-plus'
     needs: build
     runs-on: ubuntu-24.04
     environment:
