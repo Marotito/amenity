@@ -448,7 +448,7 @@ Bluetooth o el conector TRS.
 - [ ] Facility también sigue ese tempo.
 - [ ] Mandando: el otro aparato sigue al FM-1.
 
-### Ableton Link (dev35)
+### Ableton Link (dev36)
 
 Primera vez de Wi-Fi y Link en el aparato con esta versión de fm1-base: **probar parado, sin público**.
 

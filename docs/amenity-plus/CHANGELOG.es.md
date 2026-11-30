@@ -2,7 +2,7 @@
 
 Versiones de prueba `2.0.1-devN` de la rama `amenity-plus`. Las que pasaron por el aparato están marcadas con ✔.
 
-## dev35 (30 nov 2026) · Wi-Fi y Ableton Link
+## dev36 (30 nov 2026) · Wi-Fi y Ableton Link
 - **dev34 en el aparato** (Marote): X y ! en 0 en las tres pruebas, PK 85 / 83 / 82: estable.
 - **Wi-Fi** con la pila propia de fm1-base (nada de JieLi) y **Ableton Link**. Página de conexiones: filas **WIFI**
   (OFF / AP, la red propia del FM-1 con su contraseña en pantalla / AUTO, las redes guardadas por USB) y **LINK**; la

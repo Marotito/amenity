@@ -47,7 +47,7 @@ Para que no pase, cerrá Ableton y toda app MIDI que pueda tomar el puerto, y co
 **Bluetooth apagado** (dev30): en la página de conexiones (EDIT), la última fila **RF**. Apagado, la radio no
 transmite ni busca (ahorra batería) y queda así al volver a encender el FM-1.
 
-**Wi-Fi y Ableton Link** (dev35, sin probar todavía en el aparato): en la página de conexiones, debajo de RF, dos
+**Wi-Fi y Ableton Link** (dev36, sin probar todavía en el aparato): en la página de conexiones, debajo de RF, dos
 filas más (la lista se desplaza; flechitas a la derecha cuando hay filas arriba o abajo).
 
 - **WIFI**: SAVE recorre **OFF → AP → AUTO → OFF**. Viene en OFF y queda como lo dejes al apagar.
