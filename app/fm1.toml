@@ -12,17 +12,20 @@ ble_stack = "own"              # fm1-base's own stack: nothing of JieLi's linked
 ble_central = true             # and to Bluetooth MIDI devices (another FM-1): the connections page (EDIT)
 ble_midi_time = true           # Bluetooth MIDI by the sender's time: a clock over Bluetooth without its bunching
 usb_host = true                # the USB port hosts a MIDI device (another FM-1) when asked: the connections page
+audio_ahead = true             # Amenity+ (30 nov): the render a block ahead: a spike (a chord's start, the FM voices) may
+                               # run up to two halves without a dropout; 5.8 ms more latency. dev32: 68 %, 2 voices given up
+input_hz = 5000                # Amenity+ (30 nov): the input scan at half rate, ~4 % of core 0 back; a key 2.2-4.4 ms
 crash_history = true           # a crash's record (registers too) kept in flash across power-offs: read with
                                # python base/tools/fm1_remote.py crashes --elf app/build/amenity.elf
 # the site (tools/make_site.py)
-tagline = "A live jungle firmware for the FM-1"
-repo = "https://github.com/ejtb76/amenity"
+tagline = "A live jungle firmware for the FM-1, with Facility: generative bass, harmony and melody"
+repo = "https://github.com/Marotito/amenity"   # Amenity+ (the fork); Amenity: github.com/ejtb76/amenity
 licence = "GPL-3.0-only"
 credits = "Built on fm1-base and felucca-bsp, from Felucca by Leo Kuroshita (Hügelton Instruments)."
 # firmware.json, for firmware hubs (fm1-base's docs/FIRMWARE-JSON.md): the build writes it from these and the keys above
-author = "Presethead"
+author = "Presethead; Amenity+ by Marote"
 description = "Amenity turns the M-VAVE FM-1 into a live jungle break machine. Three classic breaks are built in and you can add four of your own from a web page; a 16-step sequencer slices, rolls, stretches and flips them, with fills, filter sweeps and instant effects on the black keys. The keys play the slices, the knobs shape feedback, variation, warp and the filter, and it follows or sends MIDI clock over USB and Bluetooth."
 tags = ["drum-machine", "sampler", "sequencer", "groovebox"]
-install = "https://ejtb76.github.io/amenity/install/"
-site = "https://ejtb76.github.io/amenity/"
+install = "https://marotito.github.io/amenity/install/"
+site = "https://marotito.github.io/amenity/"
 screenshot = "app/site/img/screen.png"

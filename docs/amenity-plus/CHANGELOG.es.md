@@ -2,6 +2,17 @@
 
 Versiones de prueba `2.0.1-devN` de la rama `amenity-plus`. Las que pasaron por el aparato están marcadas con ✔.
 
+## dev33 (30 nov 2026) · un bloque adelantado
+- **dev32 en el aparato** (Marote): fm1-base al día, pico de CPU 68 % (dev28: 73 %) con 2 voces cedidas; OCT y el
+  Bluetooth apagado, bien. Batería: 617 → 72 %, 608 → 65 % (falta calibrar con carga llena y casi vacía).
+- **audio_ahead**: el audio se calcula un bloque adelantado; un pico (el ataque de un acorde FM) puede durar hasta dos
+  medios bloques sin cortar. 5,8 ms más de latencia.
+- **Teclado y botones a 5000 lecturas por segundo** (antes 10000): ~4 % de CPU libre; una tecla tarda 2,2–4,4 ms.
+- Los datos del firmware (repo, sitio, instalador, autor) apuntan al fork.
+
+## dev32 (30 nov 2026) · fm1-base al día
+- fm1-base de 317cb86 a e4863fa (189 cambios), todo lo nuevo apagado. Análisis en el proyecto.
+
 ## dev30 (29 nov 2026) · Amenity 2.1.1 y Bluetooth apagado
 - **Mezcla con Amenity 2.1.1** (upstream): la historia de git reconectada con la de Presethead, así que sus próximos
   cambios entran con un merge normal. Entran la página de conexiones (EDIT tocado: Bluetooth MIDI, USB host, MIDI
