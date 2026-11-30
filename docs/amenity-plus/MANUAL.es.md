@@ -47,6 +47,34 @@ Para que no pase, cerrá Ableton y toda app MIDI que pueda tomar el puerto, y co
 **Bluetooth apagado** (dev30): en la página de conexiones (EDIT), la última fila **RF**. Apagado, la radio no
 transmite ni busca (ahorra batería) y queda así al volver a encender el FM-1.
 
+**Wi-Fi y Ableton Link** (dev35, sin probar todavía en el aparato): en la página de conexiones, debajo de RF, dos
+filas más (la lista se desplaza; flechitas a la derecha cuando hay filas arriba o abajo).
+
+- **WIFI**: SAVE recorre **OFF → AP → AUTO → OFF**. Viene en OFF y queda como lo dejes al apagar.
+  - **AP**: el FM-1 arma su propia red (nombre `FM1-XXXX`). Con el cursor en esa fila, abajo a la derecha aparece la
+    contraseña (**PASS** y 12 letras en minúscula, tal cual). La Mac se conecta a esa red y listo: no hay router ni
+    nada que escribir en el FM-1. Es el modo para tocar en vivo.
+  - **AUTO**: se une a las redes guardadas. Las redes se le pasan por USB (`python base/tools/fm1_remote.py`), porque
+    en el FM-1 no se puede escribir una contraseña. Sin redes guardadas dice `NO NETWORK KEPT`.
+  - Prender el Wi-Fi **corta el sonido cerca de un segundo** (arranca la radio): hacelo antes de tocar.
+- **LINK**: SAVE lo prende o apaga (viene prendido; sólo hace algo con Wi-Fi). Muestra `ALONE`, `1 PEER` o `N PEERS`,
+  y `PLAYS` mientras el break sigue a Link. Arriba dice **LINK** en verde en lugar de EXT.
+
+Cómo se toca con Link:
+
+- **Con peers** (Live con Link activado en Preferencias → Link MIDI): el tempo es el de la sesión. **PLAY** arranca el
+  break **en el próximo compás de la sesión** (`LINK NEXT BAR`) y lo mantiene en fase; PLAY otra vez lo para.
+  **SELECT** cambia el tempo de toda la sesión (Live también cambia). Live 9.7 no tiene start/stop por Link: arrancás
+  cada uno con su PLAY y quedan en fase igual. Con apps que sí tienen start/stop (Live 10+, apps de iPhone), el FM-1
+  arranca y para con ellas.
+- **Solo** (sin peers): PLAY es el de siempre, y el tempo del FM-1 pasa a ser el de la sesión, así quien se sume lo
+  toma.
+- **Si se cae la red** mientras toca: el break sigue solo al tempo que tenía; PLAY lo para.
+- Mientras Link manda no sale clock MIDI por USB/Bluetooth: Link es el único reloj.
+- La fase se alinea por compás de 4 tiempos (el "quantum" de Link). El break es de 2 compases: puede arrancar en su
+  segundo compás respecto de Live; si importa, PLAY otra vez y de nuevo.
+- Más radio prendida = más consumo de batería.
+
 **Al encender**, Amenity+ arranca con los valores de fábrica (los slots guardan las escenas). Amenity 2.1 recuerda
 los ajustes; acá no, por decisión de diseño.
 
@@ -67,7 +95,7 @@ Estos botones funcionan en las dos páginas:
 | **LFO** | Fills automáticos del break (en Amenity original estaba en SEQ). |
 | **EDIT + HOME** | Break derecho: variación y warp a cero. |
 | **OCT− / OCT+** | **Medio tiempo / doble tiempo del break** (de Amenity 2.1): el break va a la mitad o al doble desde el próximo compás (1/2X o 2X junto al tempo, ámbar mientras espera). El tempo, el clock MIDI y **Facility siguen igual**: el bajo, la armonía y la melodía no cambian de velocidad. Con **SEL**: tempo de a 0,1 BPM. |
-| **EDIT** (tocar) | **Página de conexiones** (de Amenity 2.1): dispositivos MIDI por Bluetooth, el USB como DEVICE o HOST, los destellos de la pantalla (UI) y **RF**, el Bluetooth encendido o apagado. SELECT mueve el cursor, SAVE hace lo que dice abajo a la izquierda, EDIT vuelve. |
+| **EDIT** (tocar) | **Página de conexiones** (de Amenity 2.1): dispositivos MIDI por Bluetooth, el USB como DEVICE o HOST, los destellos de la pantalla (UI), **RF** (el Bluetooth encendido o apagado), **WIFI** y **LINK** (ver §2). SELECT mueve el cursor, SAVE hace lo que dice abajo a la izquierda, EDIT vuelve. |
 | **EDIT** (mantener) | Medidor de CPU (ver §8). |
 | **EDIT + GLO** | Test de CPU (ver §8). |
 | **ENV** (mantener) + tecla blanca | Slots (ver §7). |

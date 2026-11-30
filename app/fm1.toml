@@ -11,6 +11,10 @@ ble = true                     # Bluetooth MIDI, as v1 had
 ble_stack = "own"              # fm1-base's own stack: nothing of JieLi's linked (the licence stays ours), ~45 KB
 ble_central = true             # and to Bluetooth MIDI devices (another FM-1): the connections page (EDIT)
 ble_midi_time = true           # Bluetooth MIDI by the sender's time: a clock over Bluetooth without its bunching
+wifi = true                    # Amenity+ (30 nov, Marote: Ableton Link with Live 9.7): Wi-Fi on fm1-base's own stack
+wifi_stack = "own"             # (nothing of JieLi's; the radio the own Bluetooth stack starts). OFF until asked:
+wifi_ap = true                 # the connections page's WIFI row: AP (the FM-1's own network, its password shown) or AUTO
+link = true                    # (the networks kept, given over USB). Link: GPL-3.0-only, as the firmware already is
 usb_host = true                # the USB port hosts a MIDI device (another FM-1) when asked: the connections page
 audio_ahead = true             # Amenity+ (30 nov): the render a block ahead: a spike (a chord's start, the FM voices) may
                                # run up to two halves without a dropout; 5.8 ms more latency. dev32: 68 %, 2 voices given up

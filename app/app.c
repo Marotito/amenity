@@ -96,6 +96,7 @@ void jungle_midi_out(unsigned status, uint32_t at)
 #define STAMP_OFF ((int32_t)(120u * (JUNGLE_TICK_HZ / 1000u)))   /* 120 ms (the platform's BLE_TIME_LATE_MS is 100) */
 static volatile uint8_t clock_ext;
 static volatile uint16_t clock_bpm;
+static void link_tick(uint32_t now);
 void app_tick(void)
 {
     uint32_t pkt, now = now_ticks();
@@ -125,6 +126,7 @@ void app_tick(void)
         }
     }
     now = now_ticks();                       /* (after the reads: their stamps are later than the tick's start) */
+    link_tick(now);                          /* Amenity+: Link's pulses due (link_sync.c) */
     clock_ext = (uint8_t)jungle_clock(&bpm, now);
     clock_bpm = (uint16_t)bpm;
     while (clk_r != clk_w) {
@@ -359,18 +361,26 @@ static struct {
  * the record's last 8 bytes ("AMD1", flags; bit 0 Bluetooth off). Kept over a power-off (it is the FM-1's, not the
  * music's); read before Bluetooth starts (app_ble_at_boot) */
 #define DEV_MAGIC 0x31444D41u                  /* "AMD1" */
-static uint8_t bt_off, dev_dirty;
+/* Amenity+ (30 nov, Link): "AMD2", the same with the Wi-Fi's record (PLAT_WIFI_STORE_SIZE: its mode, the networks
+ * kept, the access point's name and key; never a password) right before it, and bit 1: Link off. In this record, not
+ * a store object of its own: no new flash sectors */
+#define DEV_MAGIC2 0x32444D41u                 /* "AMD2" */
+static uint8_t bt_off, dev_dirty, link_off;
+static uint8_t lk_wifi[PLAT_WIFI_STORE_SIZE] __attribute__((aligned(8)));
 int app_ble_at_boot(void) { return !bt_off; }
+#define SETTINGS_BYTES (sizeof user_order + sizeof slot_store + PLAT_WIFI_STORE_SIZE + 8u)
+_Static_assert(SETTINGS_BYTES <= PLAT_STORE_MAX, "the settings record fits a store object");
 static int settings_save(void)
 {
-    uint8_t buf[sizeof user_order + sizeof slot_store + 8u];
-    uint32_t dm = DEV_MAGIC, flags = bt_off ? 1u : 0u;
+    uint8_t buf[SETTINGS_BYTES];
+    uint32_t dm = DEV_MAGIC2, flags = (bt_off ? 1u : 0u) | (link_off ? 2u : 0u);
     slot_store.magic = SLOTS_MAGIC;
     slot_store.ver = SLOT_VERSION;
     slot_store.slot_size = (uint16_t)sizeof(struct slot);
     memcpy(slot_store.s, slots, sizeof slots);
     memcpy(buf, &user_order, sizeof user_order);
     memcpy(buf + sizeof user_order, &slot_store, sizeof slot_store);
+    memcpy(buf + sizeof buf - 8u - PLAT_WIFI_STORE_SIZE, lk_wifi, PLAT_WIFI_STORE_SIZE);
     memcpy(buf + sizeof buf - 8u, &dm, 4);
     memcpy(buf + sizeof buf - 4u, &flags, 4);
     sl.dirty = 0, dev_dirty = 0;
@@ -378,15 +388,19 @@ static int settings_save(void)
 }
 static void settings_load(void)
 {
-    static uint8_t buf[sizeof user_order + sizeof slot_store + 8u];
+    static uint8_t buf[SETTINGS_BYTES];
     int n = plat_store_load(OBJ_SETTINGS, buf, sizeof buf);
     memset(slots, 0, sizeof slots);
     if (n >= (int)(sizeof user_order + 16u)) {   /* the device trailer, at the record's end (a store before it: none) */
         uint32_t dm, flags;
         memcpy(&dm, buf + n - 8, 4);
         memcpy(&flags, buf + n - 4, 4);
-        if (dm == DEV_MAGIC)
+        if (dm == DEV_MAGIC || dm == DEV_MAGIC2)
             bt_off = flags & 1u;
+        if (dm == DEV_MAGIC2 && n >= (int)(sizeof user_order + 8u + PLAT_WIFI_STORE_SIZE)) {
+            link_off = (flags >> 1) & 1u;
+            memcpy(lk_wifi, buf + n - 8 - (int)PLAT_WIFI_STORE_SIZE, PLAT_WIFI_STORE_SIZE);
+        }
     }
     if (n < (int)sizeof user_order)
         return;
@@ -457,6 +471,7 @@ void app_init(void)
 }
 
 static void set_tempo(int bpm_x10);
+#include "link_sync.c"                       /* Amenity+: Wi-Fi and Ableton Link */
 static void slot_capture(struct slot *x)
 {
     unsigned t, k;
@@ -655,10 +670,27 @@ static void time_next(int t)
 static int link_devrows(void) { return btdev_busy() || plat_ble_linked() ? 1 : btdev_count() ? btdev_count() : 1; }
 static int link_usb_row(void) { return link_devrows(); }
 static int link_ui_row(void) { return link_devrows() + 1; }   /* the screen's flashes on / off */
-static int link_bt_row(void) { return link_devrows() + 2; }   /* the last (Amenity+): Bluetooth on / off */
+static int link_bt_row(void) { return link_devrows() + 2; }   /* (Amenity+): Bluetooth on / off */
+static int link_wifi_row(void) { return link_devrows() + 3; } /* (Amenity+, Link): Wi-Fi OFF / AP / AUTO */
+static int link_link_row(void) { return link_devrows() + 4; } /* the last: Link on / off */
+static int link_last_row(void) { return link_link_row(); }
+static int wifi_mode_now(void)
+{
+#if FM1B_WIFI
+    return plat_wifi_get_mode();
+#else
+    return WIFI_MODE_OFF;
+#endif
+}
 static const char *link_action(void)
 {
-    if (ui.link_row >= link_bt_row())
+    if (ui.link_row >= link_link_row())
+        return link_off ? "LINK ON" : "LINK OFF";
+    if (ui.link_row == link_wifi_row()) {    /* round: OFF, AP (the FM-1's own network), AUTO (the networks kept) */
+        int m = wifi_mode_now();
+        return m == WIFI_MODE_OFF ? "AP" : m == WIFI_MODE_AP ? "AUTO" : "OFF";
+    }
+    if (ui.link_row == link_bt_row())
         return bt_off ? "TURN ON" : "TURN OFF";
     if (ui.link_row == link_ui_row())
         return st.calm ? "FLASHES ON" : "FLASHES OFF";
@@ -670,7 +702,22 @@ static const char *link_action(void)
 }
 static void link_enter(void)
 {
-    if (ui.link_row >= link_bt_row()) {
+    if (ui.link_row >= link_link_row()) {
+        link_off = !link_off;
+        dev_dirty = 1;
+        app_say("LINK", link_off ? "OFF" : "ON");
+        return;
+    }
+#if FM1B_WIFI
+    if (ui.link_row == link_wifi_row()) {    /* (the radio's start holds the sound about a second) */
+        int m = wifi_mode_now();
+        m = m == WIFI_MODE_OFF ? WIFI_MODE_AP : m == WIFI_MODE_AP ? WIFI_MODE_AUTO : WIFI_MODE_OFF;
+        plat_wifi_mode(m);
+        app_say("WI-FI", m == WIFI_MODE_AP ? "OWN NETWORK" : m == WIFI_MODE_AUTO ? "AUTO" : "OFF");
+        return;
+    }
+#endif
+    if (ui.link_row == link_bt_row()) {
         bt_off = !bt_off;
         plat_ble_enable(!bt_off);
         dev_dirty = 1;                       /* kept at the next stop (a flash write silences the FM-1 a moment) */
@@ -787,7 +834,9 @@ static void buttons_input(uint32_t btn, uint32_t now)
     if ((released >> B_ENV & 1u) && !st.env_used)   /* a tap: the EQ page; held with a white key: the slots */
         st.page = st.page == PAGE_EQ ? PAGE_MAIN : PAGE_EQ;
     if (PRESSED(B_PLAY)) {
-        if (st.external && jungle_clock_coasting())
+        if (link_play())
+            ;                                /* Amenity+: Link leads, or will from the next bar (link_sync.c) */
+        else if (st.external && jungle_clock_coasting())
             jungle_clock_release();          /* the clock went quiet without a Stop: PLAY stops */
         else if (st.external)
             app_say("EXTERNAL", "MIDI CLOCK");
@@ -1019,9 +1068,11 @@ static void encoders_input(uint32_t btn, uint32_t now)
         return;
     }
     if (e[EN_SELECT] && st.page == PAGE_LINK) {   /* on the connections page: the cursor */
-        int row = (int)ui.link_row + (e[EN_SELECT] > 0 ? 1 : -1), last = link_bt_row();
+        int row = (int)ui.link_row + (e[EN_SELECT] > 0 ? 1 : -1), last = link_last_row();
         ui.link_row = (uint8_t)(row < 0 ? 0 : row > last ? last : row);
-    } else if (e[EN_SELECT] && !st.external)   /* SELECT: the tempo, 1 BPM a detent (2 turned fast), 0.1 with SEL */
+    } else if (e[EN_SELECT] && link_leads())   /* Amenity+: Link leads: the session's tempo, everyone's */
+        link_turn_tempo(e[EN_SELECT] * ((btn >> B_SEL & 1u) ? 1 : e[EN_SELECT] > 2 || e[EN_SELECT] < -2 ? 20 : 10));
+    else if (e[EN_SELECT] && !st.external)   /* SELECT: the tempo, 1 BPM a detent (2 turned fast), 0.1 with SEL */
         set_tempo((int)st.tempo + e[EN_SELECT] * ((btn >> B_SEL & 1u) ? 1 : e[EN_SELECT] > 2 || e[EN_SELECT] < -2 ? 20 : 10));
     if (e[EN_PRESET] && breaks_count()) {        /* PRESET: the next or the previous break, round */
         int n = (int)breaks_count(), next = ((int)st.brk + e[EN_PRESET]) % n;
@@ -1584,51 +1635,122 @@ static void link_arrow(int32_t y, int up)   /* a 9 x 5 triangle at the right edg
     for (r = 0; r < 5; r++)
         cv_rect(222 + (up ? 4 - r : r), y + r, 1 + 2 * (up ? r : 4 - r), 1, C_GRAY);
 }
+/* Amenity+ (Link): the rows as a list of six, four on the screen (y 40 .. 88), the cursor's in view; arrows at the
+ * right say there are more above / below */
+static void draw_link_row(int v, int32_t y)
+{
+    char t[40], name[34];
+    int n = btdev_count(), u = plat_usb_host_state(), rows = link_devrows(), first;
+    switch (v) {
+    case 0:                                  /* Bluetooth: one device row, the cursor's */
+        first = ui.link_row < rows ? (int)ui.link_row : 0;
+        if (bt_off)
+            link_row(y, 0, "BT", "OFF", C_GRAY);
+        else if (btdev_busy()) {
+            t[0] = 0;
+            text_cat(t, upper(btdev_name()));
+            text_cat(t, btdev_ready() ? "  CONNECTED" : "  CONNECTING");
+            link_row(y, 0, "BT", t, btdev_ready() ? C_GREEN : C_ORANGE);
+        } else if (plat_ble_linked())        /* the other side connected to us (its name is not known here) */
+            link_row(y, 0, "BT", "CONNECTED", C_GREEN);
+        else if (!n)
+            link_row(y, 0, "BT", "LOOKING...", C_GRAY);
+        else {
+            if (btdev_found(first, name, 0))
+                link_row(y, first, "BT", upper(name), C_WHITE);
+            if (first > 0)                   /* more devices above / below: a small arrow at the right */
+                link_arrow(y + 2, 1);
+            if (first + 1 < n)
+                link_arrow(y + 8, 0);
+        }
+        break;
+    case 1:
+        if (u == USBH_OFF)
+            link_row(y, rows, "USB", "DEVICE", C_WHITE);
+        else if (u == USBH_CONNECTED) {
+            const char *dev = upper(plat_usb_host_name());
+            t[0] = 0;
+            text_cat(t, "HOST TO ");
+            text_cat(t, dev[0] ? dev : "A DEVICE");
+            t[24] = 0;                       /* (what fits) */
+            link_row(y, rows, "USB", t, C_GREEN);
+        } else
+            link_row(y, rows, "USB", "HOST - LOOKING", C_ORANGE);
+        break;
+    case 2:
+        link_row(y, rows + 1, "UI", st.calm ? "FLASHES OFF" : "FLASHES ON", st.calm ? C_GRAY : C_WHITE);
+        break;
+    case 3:
+        link_row(y, rows + 2, "RF", bt_off ? "BLUETOOTH OFF" : "BLUETOOTH ON", bt_off ? C_GRAY : C_WHITE);
+        break;
+    case 4: {                                /* Wi-Fi: its mode and how it is */
+        int m = wifi_mode_now();
+        uint16_t c = C_WHITE;
+        t[0] = 0;
+#if FM1B_WIFI
+        if (m == WIFI_MODE_AP) {             /* the FM-1's own network: its name (the password: the hint line) */
+            name[0] = 0;
+            plat_wifi_ap_name(name);
+            name[20] = 0;
+            text_cat(t, "AP ");
+            text_cat(t, name[0] ? name : "...");
+            c = plat_wifi_ap_state() == WIFI_AP_UP ? (plat_wifi_ap_clients() ? C_GREEN : C_WHITE) :
+                plat_wifi_ap_state() == WIFI_AP_FAILED ? C_RED : C_ORANGE;
+        } else if (m == WIFI_MODE_AUTO) {    /* the networks kept (given over USB: fm1_remote.py) */
+            int ws = plat_wifi_state();
+            text_cat(t, "AUTO ");
+            if (ws == WIFI_CONNECTED)
+                text_cat(t, plat_wifi_ssid()), c = C_GREEN;
+            else if (!plat_wifi_saved(0, name))
+                text_cat(t, "NO NETWORK KEPT"), c = C_GRAY;
+            else
+                text_cat(t, ws == WIFI_FAILED ? "FAILED" : "JOINING"), c = ws == WIFI_FAILED ? C_RED : C_ORANGE;
+            t[24] = 0;
+        } else
+#endif
+            text_cat(t, "OFF"), c = C_GRAY;
+        (void)m;
+        link_row(y, rows + 3, "WIFI", t, c);
+        break;
+    }
+    default: {                               /* Link: off, waiting for an address, alone, with peers; leading */
+        uint16_t c = C_WHITE;
+        t[0] = 0;
+#if FM1B_LINK
+        if (link_off)
+            text_cat(t, "OFF"), c = C_GRAY;
+        else if (!plat_link_on())
+            text_cat(t, wifi_mode_now() == WIFI_MODE_OFF ? "ON - WI-FI OFF" : "ON - WAITING"), c = C_GRAY;
+        else {
+            char b[8];
+            unsigned p = plat_link_peers();
+            if (p) {
+                int_text((int32_t)p, b);
+                text_cat(t, b);
+                text_cat(t, p == 1u ? " PEER" : " PEERS");
+                c = C_GREEN;
+            } else
+                text_cat(t, "ALONE");
+            if (link_leads())
+                text_cat(t, "  PLAYS"), c = C_HI;
+        }
+#else
+        text_cat(t, "NOT BUILT"), c = C_GRAY;
+#endif
+        link_row(y, rows + 4, "LINK", t, c);
+        break;
+    }
+    }
+}
 static void draw_link(void)
 {
-    char t[40], name[24];
-    int n = btdev_count(), u = plat_usb_host_state(), rows = link_devrows(), first, i, y = 40;
-    first = ui.link_row < rows ? (int)ui.link_row : rows - 1;   /* one device row (Amenity+: RADIO takes the 2nd's
-                                                                  * room), the cursor's; arrows say there are more */
-    first = first < 0 ? 0 : first;
-    if (bt_off) {
-        link_row(y, 0, "BT", "OFF", C_GRAY);
-        y += 16;
-    } else if (btdev_busy()) {
-        t[0] = 0;
-        text_cat(t, upper(btdev_name()));
-        text_cat(t, btdev_ready() ? "  CONNECTED" : "  CONNECTING");
-        link_row(y, 0, "BT", t, btdev_ready() ? C_GREEN : C_ORANGE);
-        y += 16;
-    } else if (plat_ble_linked()) {          /* the other side connected to us (its name is not known here) */
-        link_row(y, 0, "BT", "CONNECTED", C_GREEN);
-        y += 16;
-    } else if (!n) {
-        link_row(y, 0, "BT", "LOOKING...", C_GRAY);
-        y += 16;
-    } else {
-        for (i = first; i < first + 1 && i < n; i++, y += 16)
-            if (btdev_found(i, name, 0))
-                link_row(y, i, "BT", upper(name), C_WHITE);
-        if (first > 0)                       /* more devices above / below: a small arrow at the right */
-            link_arrow(40 + 2, 1);
-        if (first + 1 < n)
-            link_arrow(40 + 8, 0);
-    }
-    /* (USB and UI right under the last BT row) */
-    if (u == USBH_OFF)
-        link_row(y, rows, "USB", "DEVICE", C_WHITE);
-    else if (u == USBH_CONNECTED) {
-        const char *dev = upper(plat_usb_host_name());
-        t[0] = 0;
-        text_cat(t, "HOST TO ");
-        text_cat(t, dev[0] ? dev : "A DEVICE");
-        t[24] = 0;                                   /* (what fits) */
-        link_row(y, rows, "USB", t, C_GREEN);
-    } else
-        link_row(y, rows, "USB", "HOST - LOOKING", C_ORANGE);
-    link_row(y + 16, rows + 1, "UI", st.calm ? "FLASHES OFF" : "FLASHES ON", st.calm ? C_GRAY : C_WHITE);
-    link_row(y + 32, rows + 2, "RF", bt_off ? "BLUETOOTH OFF" : "BLUETOOTH ON", bt_off ? C_GRAY : C_WHITE);
+    int rows = link_devrows(), cv = ui.link_row < rows ? 0 : (int)ui.link_row - rows + 1, top = cv > 3 ? cv - 3 : 0, v;
+    for (v = top; v < top + 4 && v < 6; v++)
+        draw_link_row(v, 40 + 16 * (v - top));
+    if (top > 0)                             /* rows above / below the four shown */
+        link_arrow(40 + 2, 1);
+    if (top + 4 < 6)
+        link_arrow(88 + 8, 0);
 }
 
 static void draw(void)
@@ -1653,7 +1775,7 @@ static void draw(void)
         int32_t x = st.page == PAGE_FACILITY ? cv_text(6, 2, &FONT_M, "FACILITY", C_RED)   /* Facility's page */
                                              : cv_text(6, 2, &FONT_M, APP_NAME, C_CYAN);
         if (st.external && !(ui.btn >> B_EDIT & 1u))   /* (EDIT held: the meter's place) */
-            cv_text(x + 6, 4, &FONT_XS, "EXT", C_GREEN);
+            cv_text(x + 6, 4, &FONT_XS, link_leads() ? "LINK" : "EXT", C_GREEN);   /* (Amenity+: Link leads) */
         if (FM1B_BLE && !bt_off && !(ui.btn >> B_EDIT & 1u))
             cv_text(x + 6, 17, &FONT_XS, "BLE", plat_ble_connected() ? C_HI : C_DIM);
         if (ui.btn >> B_EDIT & 1u) {         /* EDIT held: how busy the audio is */
@@ -1880,6 +2002,18 @@ static void draw(void)
             hint = "KEY LOAD  +SEL VARY  +EDIT SAVE";
         if (sl.dirty)
             hint = "SLOT SAVED: WRITES AT STOP";
+#if FM1B_WIFI_AP
+        if (st.page == PAGE_LINK && ui.link_row == link_wifi_row() && wifi_mode_now() == WIFI_MODE_AP) {
+            char k[PLAT_WIFI_AP_KEY_MAX];        /* the password to join the FM-1's network (lower case, as typed) */
+            fh[0] = 0;
+            if (plat_wifi_ap_default_key(k)) {
+                text_cat(fh, "PASS ");
+                text_cat(fh, k);
+            } else
+                text_cat(fh, "PASS: THE ONE TYPED");
+            hint = fh;
+        }
+#endif
         cv_text(234 - text_w(&FONT_XS, hint), 104, &FONT_XS, hint, C_GRAY);
         if (st.page == PAGE_LINK && link_action()[0]) {   /* what SAVE does on the row: "SAVE=CONNECT" */
             char a[24] = "SAVE=";
@@ -1929,6 +2063,39 @@ int app_expect(const char *what, int *got)
         *got = st.auto_roll;
         return 1;
     }
+    if (!strcmp(what, "bt_off")) {               /* Amenity+: Bluetooth off (the RF row), kept */
+        *got = bt_off;
+        return 1;
+    }
+#if FM1B_LINK
+    if (!strcmp(what, "link_leads")) {           /* Amenity+: the break follows the Link session */
+        *got = link_leads();
+        return 1;
+    }
+    if (!strcmp(what, "link_want")) {            /* the session's 16th in the bar, at the time heard */
+        int64_t ub = plat_link_beat_at(plat_link_now() + (int64_t)HEARD_TICKS / PLAT_TICKS_PER_US);
+        *got = (int)(plat_link_phase(ub, 2 * LK_Q) * 32 / (2 * LK_Q));
+        return 1;
+    }
+    if (!strcmp(what, "step")) {
+        *got = jungle_current_step();
+        return 1;
+    }
+    if (!strcmp(what, "link_pulses")) {          /* pulses handed to the clock since the start */
+        *got = (int)lkq_r;
+        return 1;
+    }
+    if (!strcmp(what, "link_queued")) {
+        *got = (int)lkq_w;
+        return 1;
+    }
+    if (!strcmp(what, "link_step_err")) {        /* the break's 16th against the session's, at the time heard: steps */
+        int64_t ub = plat_link_beat_at(plat_link_now() + (int64_t)HEARD_TICKS / PLAT_TICKS_PER_US);
+        int want = (int)(plat_link_phase(ub, LK_Q) * 16 / LK_Q), d = (jungle_current_step() - want) & 15;
+        *got = d > 8 ? 16 - d : d;
+        return 1;
+    }
+#endif
     for (i = 0; i < sizeof T / sizeof T[0]; i++)
         if (!strcmp(what, T[i].n)) {
             *got = T[i].sign == 2 ? *(const uint8_t *)T[i].v : T[i].sign ? *(const int *)T[i].v : (int)*(const unsigned *)T[i].v;
@@ -2015,6 +2182,7 @@ void app_frame(void)
         instant = (int)jungle_instant_active();
     input();
     slots_frame();
+    link_frame();                            /* Amenity+: Link's pulses ahead, its tempo, its peers */
     if (plat_cpu_pct() > cpu_peak) cpu_peak = (uint8_t)plat_cpu_pct();   /* (the meter's PK) */
     music_cpu_hint(plat_cpu_pct());          /* the governor: a voice back only when there is room (Amenity+ OPT) */
     {   /* the connections: the scan while the page is up, what happened (said, and the page drawn again) */
@@ -2042,8 +2210,8 @@ void app_frame(void)
         }
         if (last_usb_row >= 0 && ui.link_row >= last_usb_row)   /* on USB or UI: it stays there as devices come */
             ui.link_row = (uint8_t)(link_usb_row() + (ui.link_row - last_usb_row));   /* (USB, UI or RADIO) */
-        if (ui.link_row > link_bt_row())
-            ui.link_row = (uint8_t)link_bt_row();
+        if (ui.link_row > link_last_row())
+            ui.link_row = (uint8_t)link_last_row();
         if (dev_dirty && !jungle_playing())
             settings_save();
         last_usb_row = link_usb_row();

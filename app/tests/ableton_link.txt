@@ -1,0 +1,65 @@
+# Amenity+ (30 nov): Wi-Fi and Ableton Link. The FM-1's own network (WIFI row: AP), a laptop joins it with the password
+# on the screen and is a Link peer (Live 9.7: no start / stop); the sessions merge (here the FM-1's, 160 BPM, was
+# first), PLAY starts the break on the session's next bar and it stays on the session's 16ths; SELECT turns the
+# session's tempo (the peer follows); PLAY stops; the mode and the network are kept over a power-off.
+#   sh build.sh --host && app/build/host/amenity_host app/tests/ableton_link.txt build/ableton_link
+wait 1500
+tap EDIT
+wait 300
+turn SELECT 1
+wait 50
+turn SELECT 1
+wait 50
+turn SELECT 1
+wait 50
+turn SELECT 1
+wait 300
+shot 1-wifi-row.png
+tap SAVE
+wait 2500
+expect wifi_mode 3
+expect ap_state 3
+shot 2-ap-password.png
+turn SELECT 1
+wait 300
+shot 3-link-alone.png
+client_peer 140
+wifi_client auto default
+wait 2500
+expect ap_clients 1
+wait 3000
+expect link_peers 1
+expect client_peers 1
+expect client_bpm_x10 1600
+shot 4-link-peer.png
+tap PLAY
+wait 100
+expect link_leads 1
+expect engine_playing 0
+wait 2600
+expect engine_playing 1
+expect external 1
+wait 3000
+expect tempo 1600
+expect link_step_err <1
+expect behind_abs <200
+shot 5-link-plays.png
+tap EDIT
+wait 300
+turn SELECT 1
+wait 50
+turn SELECT 1
+wait 1500
+expect client_bpm_x10 1620
+wait 2000
+expect tempo 1620
+expect link_step_err <1
+tap PLAY
+wait 1000
+expect link_leads 0
+expect engine_playing 0
+wait 3000
+reboot
+wait 3500
+expect wifi_mode 3
+expect ap_state 3

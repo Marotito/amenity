@@ -28,6 +28,9 @@ int app_expect(const char *what, int *got);
 #define APP_HOST_CMD                     /* "splash" (the boot screen), "delete N" (an own slot, as the page) */
 int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, const char *d);
 #endif
+#define APP_WIFI_STORE                   /* Amenity+: the Wi-Fi's record in the settings record (app.c), not OBJ_WIFI */
+uint8_t *app_wifi_store(void);
+void app_wifi_store_dirty(void);
 #define APP_USB_HOST_NAME                /* the USB device hosted, by its own name: HOST TO FMLARYNX */
 
 /* the store: the app's objects, the panel calibration (the platform's) and Bluetooth's address and pairing among

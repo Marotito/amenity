@@ -1,0 +1,64 @@
+# Amenity+ (30 nov): Link on a network joined (WIFI row: AUTO; the network given over USB, as fm1_remote.py does: here
+# the script's "wifi join"), with a peer that has start / stop sync (Live 10+, phones): the peer's tempo change is
+# followed in phase; the peer's start starts the break on the next bar and its stop stops it; the peer gone, the break
+# goes on on the session's own line (Link alone keeps it) and PLAY stops it.
+#   sh build.sh --host && app/build/host/amenity_host app/tests/ableton_link_net.txt build/ableton_link_net
+wifi_net HOSTNET password1 6
+link_peer 133
+wait 1500
+tap EDIT
+wait 300
+turn SELECT 1
+wait 50
+turn SELECT 1
+wait 50
+turn SELECT 1
+wait 50
+turn SELECT 1
+wait 300
+tap SAVE
+wait 500
+tap SAVE
+wait 500
+expect wifi_mode 1
+shot 1-auto-none.png
+wifi join HOSTNET password1
+wait 8000
+expect wifi_state 5
+expect link_peers 1
+shot 2-auto-joined.png
+tap EDIT
+wait 300
+link_peer tempo 133
+wait 1500
+expect tempo 1330
+link_peer play 1
+wait 3500
+expect link_leads 1
+expect engine_playing 1
+expect link_step_err <1
+link_peer tempo 140
+wait 4000
+expect tempo >1395
+expect tempo <1405
+expect link_step_err <1
+expect behind_abs <200
+link_peer play 0
+wait 3000
+expect link_leads 0
+expect engine_playing 0
+tap PLAY
+wait 3500
+expect link_leads 1
+expect engine_playing 1
+expect peer_playing 1
+link_peer off
+wait 3000
+expect engine_playing 1
+expect link_leads 1
+expect coasting 0
+expect link_step_err <1
+tap PLAY
+wait 1000
+expect engine_playing 0
+expect link_leads 0

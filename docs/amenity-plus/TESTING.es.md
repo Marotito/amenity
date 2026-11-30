@@ -448,6 +448,23 @@ Bluetooth o el conector TRS.
 - [ ] Facility también sigue ese tempo.
 - [ ] Mandando: el otro aparato sigue al FM-1.
 
+### Ableton Link (dev35)
+
+Primera vez de Wi-Fi y Link en el aparato con esta versión de fm1-base: **probar parado, sin público**.
+
+- [ ] EDIT → bajar hasta **WIFI** → SAVE: pasa a `AP FM1-XXXX`; abajo a la derecha, la contraseña. Anotar si el
+      sonido se cortó y cuánto.
+- [ ] En la Mac (Mavericks): unirse a la red `FM1-XXXX` con esa contraseña. La fila WIFI se pone verde.
+- [ ] Live 9.7: Preferencias → Link MIDI → **Show Link Toggle**, y prender **LINK** arriba a la izquierda. En el FM-1
+      la fila LINK dice `1 PEER` y el tempo pasa al de la sesión (o Live toma el del FM-1: gana la sesión más vieja).
+- [ ] Live tocando, PLAY en el FM-1: arranca en el próximo compás de Live y queda en fase durante 2–3 minutos
+      (escuchar contra un loop de batería de Live, con el mismo tempo).
+- [ ] Cambiar el tempo en Live: el FM-1 lo sigue sin perder la fase. SELECT en el FM-1: Live cambia de tempo.
+- [ ] PLAY para el break. Apagar y prender el FM-1: WIFI vuelve en AP sola y Live lo vuelve a ver.
+- [ ] Medidor (EDIT mantenido) con Wi-Fi y Link andando, la misma prueba de siempre: anotar PK, X y "!".
+- [ ] Batería: cuánto baja en 20 minutos con Wi-Fi prendido contra apagado.
+- [ ] Si la fase "flota" (se adelanta o atrasa de a poco): anotarlo con el tempo; es lo primero a medir.
+
 ---
 
 ## 9. Tus propios breaks

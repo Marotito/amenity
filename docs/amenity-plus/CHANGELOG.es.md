@@ -2,6 +2,20 @@
 
 Versiones de prueba `2.0.1-devN` de la rama `amenity-plus`. Las que pasaron por el aparato están marcadas con ✔.
 
+## dev35 (30 nov 2026) · Wi-Fi y Ableton Link
+- **dev34 en el aparato** (Marote): X y ! en 0 en las tres pruebas, PK 85 / 83 / 82: estable.
+- **Wi-Fi** con la pila propia de fm1-base (nada de JieLi) y **Ableton Link**. Página de conexiones: filas **WIFI**
+  (OFF / AP, la red propia del FM-1 con su contraseña en pantalla / AUTO, las redes guardadas por USB) y **LINK**; la
+  lista ahora se desplaza. Viene apagado: sin tocar nada, el FM-1 no prende la radio Wi-Fi.
+- **El break sigue a la sesión de Link**: la sesión se convierte en un clock MIDI de 24 pulsos por tiempo, con la
+  hora exacta de cada pulso, arrancando en el compás de la sesión. PLAY con peers arranca en el próximo compás; SELECT
+  cambia el tempo de todos; start/stop de otros peers, seguido. En el simulador: fase exacta a la semicorchea,
+  cambios de tempo y caída del peer.
+- Lo que guarda el Wi-Fi (modo, redes, nombre y clave de la red propia; nunca una contraseña) va dentro del registro
+  de ajustes que ya existía: **ningún sector de flash nuevo**. Un registro de dev34 se lee igual.
+- Riesgo conocido: Wi-Fi y Link de esta versión de fm1-base no se midieron en un FM-1 (sí el mismo código en
+  Optimist, con Live). Prender el Wi-Fi corta el sonido ~1 s.
+
 ## dev34 (30 nov 2026) · el gobernador y audio_ahead
 - **dev33 en el aparato** (Marote): pico 78 % y "!2", todo al máximo más EDIT+GLO. El "!" cuenta bloques que pasaron
   el 90 %, y el gobernador recortaba voces en cada uno, sin dejar que audio_ahead absorbiera el pico.
