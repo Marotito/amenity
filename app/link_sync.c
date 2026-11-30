@@ -69,6 +69,10 @@ static int lk_push(uint8_t status, uint32_t t)
     lkq_w = w + 1u;
     return 1;
 }
+/* 64-bit multiplies out of line (felucca-bsp docs/CPU.md: inlined beside 16-bit loads they may leave a register a bit
+ * off; the build lists the functions that have them): each helper uses its product at once */
+static __attribute__((noinline)) int64_t lk_pulse_ub(int64_t p) { return p * 1000000 / 24; }
+static __attribute__((noinline)) int64_t lk_pulse_after(int64_t b) { return b > 0 ? (b * 24 + 999999) / 1000000 : 0; }
 static uint32_t link_t24(int64_t t)             /* a Link time as the stamps' clock (now_ticks) */
 {
 #ifdef PLAT_HOST                                /* (the simulator: now_ticks is its simulated time, Link's too) */
@@ -176,14 +180,13 @@ static void link_frame(void)
     }
     /* the pulses ahead */
     while (link_leads() && lkq_w - lkq_r <= LKQ - 2u) {   /* (room for a Start and its pulse) */
-        int64_t now = plat_link_now(), ub = lk.start_ub + lk.next_p * 1000000 / 24, t = plat_link_time_at(ub);
+        int64_t now = plat_link_now(), ub = lk.start_ub + lk_pulse_ub(lk.next_p), t = plat_link_time_at(ub);
         uint32_t t24;
         if (t - now > LK_AHEAD_US)
             break;
         if (t < now - 20000) {                  /* behind (Link was lost, or the session's line moved): from the
                                                  * pulse now, on the same bar lines (start_ub is one: a 4-beat multiple) */
-            int64_t b = plat_link_beat_at(now) - lk.start_ub;
-            int64_t p = b > 0 ? (b * 24 + 999999) / 1000000 : 0;
+            int64_t p = lk_pulse_after(plat_link_beat_at(now) - lk.start_ub);
             if (p <= lk.next_p)
                 p = lk.next_p + 1;
             lk.next_p = p;
