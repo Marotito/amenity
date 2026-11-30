@@ -2,6 +2,13 @@
 
 Versiones de prueba `2.0.1-devN` de la rama `amenity-plus`. Las que pasaron por el aparato están marcadas con ✔.
 
+## dev34 (30 nov 2026) · el gobernador y audio_ahead
+- **dev33 en el aparato** (Marote): pico 78 % y "!2", todo al máximo más EDIT+GLO. El "!" cuenta bloques que pasaron
+  el 90 %, y el gobernador recortaba voces en cada uno, sin dejar que audio_ahead absorbiera el pico.
+- **Con audio_ahead, el gobernador recorta recién en el segundo bloque seguido** que pasa el 90 % (uno solo se absorbe).
+- **Medidor** (EDIT mantenido), segunda línea: además de FM y "!", **X** = cortes de audio reales desde el encendido
+  (en rojo si hubo alguno) y **PK** = el pico del medidor desde el encendido.
+
 ## dev33 (30 nov 2026) · un bloque adelantado
 - **dev32 en el aparato** (Marote): fm1-base al día, pico de CPU 68 % (dev28: 73 %) con 2 voces cedidas; OCT y el
   Bluetooth apagado, bien. Batería: 617 → 72 %, 608 → 65 % (falta calibrar con carga llena y casi vacía).

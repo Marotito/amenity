@@ -2737,10 +2737,20 @@ static int fm_make_room(int need, int releasing_only)
     }
     return freed;
 }
+/* (30 nov) With audio_ahead (fm1.toml) a block may run up to two halves without a dropout: one block over 90 % is
+ * absorbed, so the governor sheds only on the second in a row. dev33 on the FM-1: "!2" with the ahead's room unused */
+#if FM1B_AUDIO_AHEAD
+static uint8_t ov_prev, ov_now;
+void music_overload(void) { if (ov_prev) ov_flag = 1; ov_now = 1; }
+#else
 void music_overload(void) { ov_flag = 1; }
+#endif
 void music_cpu_hint(unsigned pct) { cpu_hint = (int)pct; }
 static void governor(unsigned n)
 {
+#if FM1B_AUDIO_AHEAD
+    ov_prev = ov_now, ov_now = 0;   /* (this block's render starts: the last one's overload, if any, is the previous) */
+#endif
     if (ov_hold > 0) ov_hold -= (int)n;
     if (ov_flag && ov_hold <= 0) {   /* too much: under what sounded, and that is the ceiling for now */
         ++ov_shed;   /* (the screen: how many times since power-on) */

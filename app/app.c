@@ -69,7 +69,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 }
 
 void app_panic(void) { muted = 1; }
-void app_overload(void) { music_overload(); }   /* (Amenity+ OPT: the governor) */
+void app_overload(void) { music_overload(); }
+static uint8_t cpu_peak;                 /* (30 nov) the CPU meter's highest since power-on: EDIT held, PK */   /* (Amenity+ OPT: the governor) */
 
 /* ------------------------------------------------------------- MIDI clock --- */
 /* Clock out: the engine passes each message with its time (audio interrupt), the tick sends it then. */
@@ -1681,7 +1682,11 @@ static void draw(void)
                 int_text(m.fm_budget, u + text_len(u));
                 text_cat(u, " !");
                 int_text((int32_t)m.shed, u + text_len(u));
-                cv_text(xc - 6 - text_w(&FONT_XS, u), 17, &FONT_XS, u, m.shed ? C_ORANGE : C_GRAY);
+                text_cat(u, " X");                 /* (30 nov) dropouts since power-on: a half the DMA played stale */
+                int_text((int32_t)plat_xruns(), u + text_len(u));
+                text_cat(u, " PK");                /* and the meter's peak since power-on */
+                int_text((int32_t)cpu_peak, u + text_len(u));
+                cv_text(xc - 6 - text_w(&FONT_XS, u), 17, &FONT_XS, u, plat_xruns() ? C_RED : m.shed ? C_ORANGE : C_GRAY);
             }
         } else {
             int tm = jungle_time_target();
@@ -2010,6 +2015,7 @@ void app_frame(void)
         instant = (int)jungle_instant_active();
     input();
     slots_frame();
+    if (plat_cpu_pct() > cpu_peak) cpu_peak = (uint8_t)plat_cpu_pct();   /* (the meter's PK) */
     music_cpu_hint(plat_cpu_pct());          /* the governor: a voice back only when there is room (Amenity+ OPT) */
     {   /* the connections: the scan while the page is up, what happened (said, and the page drawn again) */
         static int last_n = -1, last_u = -1, last_pick = -1, last_usb_row = -1, last_in = -1;
