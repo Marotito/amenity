@@ -1584,7 +1584,10 @@ static int battery_pct(void)
     int32_t raw = plat_battery_raw();
     if (b == 4) return 101;
     if (b < 0 || raw <= 0) return -1;
-    int32_t mv = raw * 6600 / 1023, p;
+    /* (1 dic, Marote: full, unplugged, radio off: raw 631, shown 80 %. 3.3 V x 2 put it at 4.07 V; a rested full
+     * Li-ion is ~4.18 V, so the scale is taken 2.7 % up: 631 is 100 %. One point; the empty one, or a multimeter on
+     * the cell beside a raw reading, settles it) */
+    int32_t mv = raw * 6778 / 1023, p;
     if (mv <= MV[0]) p = 0;
     else if (mv >= MV[9]) p = 100;
     else {

@@ -2,6 +2,11 @@
 
 Versiones de prueba `2.0.1-devN` de la rama `amenity-plus`. Las que pasaron por el aparato están marcadas con ✔.
 
+## dev37 (1 dic 2026) · batería calibrada en el lleno
+- **Marote, con carga llena, desenchufado y radio apagada:** lectura 631, el indicador decía 80 %. La escala sube
+  2,7 %: 631 es 100 % (617 → 82 %, 608 → 76 %). Las rayitas de la plataforma (531 / 561 / 591) quedan en 16 / 39 /
+  65 %, cerca del 10 / 35 / 60 % que suponían. Falta el punto de casi vacía.
+
 ## dev36 (30 nov 2026) · Wi-Fi y Ableton Link
 - **dev34 en el aparato** (Marote): X y ! en 0 en las tres pruebas, PK 85 / 83 / 82: estable.
 - **Wi-Fi** con la pila propia de fm1-base (nada de JieLi) y **Ableton Link**. Página de conexiones: filas **WIFI**
