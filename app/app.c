@@ -366,14 +366,29 @@ static struct {
  * a store object of its own: no new flash sectors */
 #define DEV_MAGIC2 0x32444D41u                 /* "AMD2" */
 static uint8_t bt_off, dev_dirty, link_off;
+static uint8_t cpu_fast, cpu_fast_boot;      /* (1 dic) bit 2: the CPU at 396 MHz from the next start; as this one read it */
 static uint8_t lk_wifi[PLAT_WIFI_STORE_SIZE] __attribute__((aligned(8)));
 int app_ble_at_boot(void) { return !bt_off; }
 #define SETTINGS_BYTES (sizeof user_order + sizeof slot_store + PLAT_WIFI_STORE_SIZE + 8u)
 _Static_assert(SETTINGS_BYTES <= PLAT_STORE_MAX, "the settings record fits a store object");
+static uint8_t settings_buf[SETTINGS_BYTES]; /* (the load's; the start's look at the CPU's bit, before it) */
+/* Amenity+ (1 dic, Marote: "después ir con 396 MHz"): fm1-base asks once at the start, before its set-up, whether to
+ * raise the CPU to 396 MHz (APP_CPU_396). Not after a start that crashed or hung in its first 30 s, nor in safe mode:
+ * those run at 360, and the stock clock goes back before every reset and update (fm1-base). Read whole, as the record
+ * is now (AMD2, its exact length): anything else, another length, an older record, no bit, is 360 */
+int app_cpu_396(void)
+{
+    uint32_t dm, flags;
+    if (plat_store_head(OBJ_SETTINGS, settings_buf, SETTINGS_BYTES) != (int)SETTINGS_BYTES)
+        return 0;
+    memcpy(&dm, settings_buf + SETTINGS_BYTES - 8u, 4);
+    memcpy(&flags, settings_buf + SETTINGS_BYTES - 4u, 4);
+    return dm == DEV_MAGIC2 && (flags & 4u) != 0u;
+}
 static int settings_save(void)
 {
     uint8_t buf[SETTINGS_BYTES];
-    uint32_t dm = DEV_MAGIC2, flags = (bt_off ? 1u : 0u) | (link_off ? 2u : 0u);
+    uint32_t dm = DEV_MAGIC2, flags = (bt_off ? 1u : 0u) | (link_off ? 2u : 0u) | (cpu_fast ? 4u : 0u);
     slot_store.magic = SLOTS_MAGIC;
     slot_store.ver = SLOT_VERSION;
     slot_store.slot_size = (uint16_t)sizeof(struct slot);
@@ -388,8 +403,8 @@ static int settings_save(void)
 }
 static void settings_load(void)
 {
-    static uint8_t buf[SETTINGS_BYTES];
-    int n = plat_store_load(OBJ_SETTINGS, buf, sizeof buf);
+    uint8_t *buf = settings_buf;
+    int n = plat_store_load(OBJ_SETTINGS, buf, SETTINGS_BYTES);
     memset(slots, 0, sizeof slots);
     if (n >= (int)(sizeof user_order + 16u)) {   /* the device trailer, at the record's end (a store before it: none) */
         uint32_t dm, flags;
@@ -399,6 +414,7 @@ static void settings_load(void)
             bt_off = flags & 1u;
         if (dm == DEV_MAGIC2 && n >= (int)(sizeof user_order + 8u + PLAT_WIFI_STORE_SIZE)) {
             link_off = (flags >> 1) & 1u;
+            cpu_fast = cpu_fast_boot = (flags >> 2) & 1u;
             memcpy(lk_wifi, buf + n - 8 - (int)PLAT_WIFI_STORE_SIZE, PLAT_WIFI_STORE_SIZE);
         }
     }
@@ -672,8 +688,9 @@ static int link_usb_row(void) { return link_devrows(); }
 static int link_ui_row(void) { return link_devrows() + 1; }   /* the screen's flashes on / off */
 static int link_bt_row(void) { return link_devrows() + 2; }   /* (Amenity+): Bluetooth on / off */
 static int link_wifi_row(void) { return link_devrows() + 3; } /* (Amenity+, Link): Wi-Fi OFF / AP / AUTO */
-static int link_link_row(void) { return link_devrows() + 4; } /* the last: Link on / off */
-static int link_last_row(void) { return link_link_row(); }
+static int link_link_row(void) { return link_devrows() + 4; } /* Link on / off */
+static int link_cpu_row(void) { return link_devrows() + 5; }  /* the last (1 dic): the CPU at 360 / 396 MHz */
+static int link_last_row(void) { return link_cpu_row(); }
 static int wifi_mode_now(void)
 {
 #if FM1B_WIFI
@@ -684,7 +701,9 @@ static int wifi_mode_now(void)
 }
 static const char *link_action(void)
 {
-    if (ui.link_row >= link_link_row())
+    if (ui.link_row >= link_cpu_row())
+        return cpu_fast ? "360 MHZ" : "396 MHZ";
+    if (ui.link_row == link_link_row())
         return link_off ? "LINK ON" : "LINK OFF";
     if (ui.link_row == link_wifi_row()) {    /* round: OFF, AP (the FM-1's own network), AUTO (the networks kept) */
         int m = wifi_mode_now();
@@ -702,7 +721,13 @@ static const char *link_action(void)
 }
 static void link_enter(void)
 {
-    if (ui.link_row >= link_link_row()) {
+    if (ui.link_row >= link_cpu_row()) {    /* from the next start (fm1-base sets the clock there, once) */
+        cpu_fast = !cpu_fast;
+        dev_dirty = 1;
+        app_say(cpu_fast ? "CPU 396 MHZ" : "CPU 360 MHZ", "AT NEXT START");
+        return;
+    }
+    if (ui.link_row == link_link_row()) {
         link_off = !link_off;
         dev_dirty = 1;
         app_say("LINK", link_off ? "OFF" : "ON");
@@ -1122,6 +1147,9 @@ static void encoders_input(uint32_t btn, uint32_t now)
 static void clock_follow(uint32_t now)
 {
     unsigned locked = clock_bpm;
+    if (link_leads() && link_session_x10())  /* Amenity+ (1 dic, Marote: "el tempo se mueve algunas décimas"): Link
+                                             * leads: the session's tempo, exact, not the loop's estimate of it */
+        locked = link_session_x10();
     if (clock_ext != st.external || jungle_clock_coasting() != st.coasting) {
         st.external = clock_ext;
         st.coasting = (uint8_t)jungle_clock_coasting();
@@ -1638,7 +1666,7 @@ static void link_arrow(int32_t y, int up)   /* a 9 x 5 triangle at the right edg
     for (r = 0; r < 5; r++)
         cv_rect(222 + (up ? 4 - r : r), y + r, 1 + 2 * (up ? r : 4 - r), 1, C_GRAY);
 }
-/* Amenity+ (Link): the rows as a list of six, four on the screen (y 40 .. 88), the cursor's in view; arrows at the
+/* Amenity+ (Link): the rows as a list of seven, four on the screen (y 40 .. 88), the cursor's in view; arrows at the
  * right say there are more above / below */
 static void draw_link_row(int v, int32_t y)
 {
@@ -1716,6 +1744,15 @@ static void draw_link_row(int v, int32_t y)
         link_row(y, rows + 3, "WIFI", t, c);
         break;
     }
+    case 6: {                                /* the CPU: as it runs, and what the next start does */
+        int now396 = plat_cpu_396();
+        if (cpu_fast != now396)
+            link_row(y, rows + 5, "CPU", cpu_fast_boot && !now396 && cpu_fast ? "360 - 396 FAILED" :
+                     cpu_fast ? "396 AT NEXT START" : "360 AT NEXT START", cpu_fast_boot && !now396 ? C_RED : C_ORANGE);
+        else
+            link_row(y, rows + 5, "CPU", now396 ? "396 MHZ" : "360 MHZ", now396 ? C_HI : C_WHITE);
+        break;
+    }
     default: {                               /* Link: off, waiting for an address, alone, with peers; leading */
         uint16_t c = C_WHITE;
         t[0] = 0;
@@ -1748,11 +1785,11 @@ static void draw_link_row(int v, int32_t y)
 static void draw_link(void)
 {
     int rows = link_devrows(), cv = ui.link_row < rows ? 0 : (int)ui.link_row - rows + 1, top = cv > 3 ? cv - 3 : 0, v;
-    for (v = top; v < top + 4 && v < 6; v++)
+    for (v = top; v < top + 4 && v < 7; v++)
         draw_link_row(v, 40 + 16 * (v - top));
     if (top > 0)                             /* rows above / below the four shown */
         link_arrow(40 + 2, 1);
-    if (top + 4 < 6)
+    if (top + 4 < 7)
         link_arrow(88 + 8, 0);
 }
 
@@ -2064,6 +2101,14 @@ int app_expect(const char *what, int *got)
     }
     if (!strcmp(what, "seq")) {
         *got = st.auto_roll;
+        return 1;
+    }
+    if (!strcmp(what, "cpu_fast")) {             /* (1 dic) 396 MHz chosen; cpu396_read: what the next start reads */
+        *got = cpu_fast;
+        return 1;
+    }
+    if (!strcmp(what, "cpu396_read")) {
+        *got = app_cpu_396();
         return 1;
     }
     if (!strcmp(what, "bt_off")) {               /* Amenity+: Bluetooth off (the RF row), kept */

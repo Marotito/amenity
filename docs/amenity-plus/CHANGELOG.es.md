@@ -2,6 +2,16 @@
 
 Versiones de prueba `2.0.1-devN` de la rama `amenity-plus`. Las que pasaron por el aparato están marcadas con ✔.
 
+## dev38 (1 dic 2026) · CPU a 396 MHz (opcional) y tempo de Link exacto
+- **Link en el aparato** (Marote, con Live 9.7 en la Mac por la red del FM-1): funcionó perfecto.
+- El tempo que se mostraba "se movía unas décimas": era la estimación del reloj a partir de los pulsos. Mientras Link
+  manda, ahora se muestra el tempo exacto de la sesión. La fase no cambia (ya estaba bien).
+- **Fila CPU** en la página de conexiones: 360 / 396 MHz, **desde el próximo encendido** (fm1-base fija el reloj una
+  vez, al arrancar). Viene en 360. Protecciones de fm1-base: un arranque que se cuelga o se cae en sus primeros 30 s
+  hace que el siguiente sea a 360; el modo seguro arranca a 360; antes de cada reinicio y de cada actualización vuelve
+  al reloj de fábrica, así que el instalador nunca corre acelerado. Si se eligió 396 y arrancó a 360, la fila lo dice
+  en rojo (`396 FAILED`).
+
 ## dev37 (1 dic 2026) · batería calibrada en el lleno
 - **Marote, con carga llena, desenchufado y radio apagada:** lectura 631, el indicador decía 80 %. La escala sube
   2,7 %: 631 es 100 % (617 → 82 %, 608 → 76 %). Las rayitas de la plataforma (531 / 561 / 591) quedan en 16 / 39 /

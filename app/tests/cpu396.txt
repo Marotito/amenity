@@ -1,0 +1,50 @@
+# Amenity+ (1 dic): the connections page's CPU row. SAVE chooses 396 MHz from the next start (kept in the device
+# trailer: bit 2); what fm1-base's start reads (app_cpu_396) says 1 once it is written, 0 again after 360. The simulator
+# runs at the stock clock whatever is chosen, so after a reboot with 396 chosen the row says it failed (as a unit that
+# can't take it and fell back would).
+#   sh build.sh --host && app/build/host/amenity_host app/tests/cpu396.txt build/cpu396
+wait 1500
+expect cpu396_read 0
+tap EDIT
+wait 300
+turn SELECT 1
+wait 50
+turn SELECT 1
+wait 50
+turn SELECT 1
+wait 50
+turn SELECT 1
+wait 50
+turn SELECT 1
+wait 50
+turn SELECT 1
+wait 300
+shot 1-cpu-360.png
+tap SAVE
+wait 1500
+expect cpu_fast 1
+expect cpu396_read 1
+expect bt_off 0
+shot 2-cpu-next-start.png
+reboot
+wait 2500
+expect cpu_fast 1
+tap EDIT
+wait 300
+turn SELECT 1
+wait 50
+turn SELECT 1
+wait 50
+turn SELECT 1
+wait 50
+turn SELECT 1
+wait 50
+turn SELECT 1
+wait 50
+turn SELECT 1
+wait 300
+shot 3-cpu-failed.png
+tap SAVE
+wait 1500
+expect cpu_fast 0
+expect cpu396_read 0

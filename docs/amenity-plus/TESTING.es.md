@@ -448,6 +448,18 @@ Bluetooth o el conector TRS.
 - [ ] Facility también sigue ese tempo.
 - [ ] Mandando: el otro aparato sigue al FM-1.
 
+### CPU a 396 MHz (dev38)
+
+Hacerlo **después** de que Link quede probado, y sin cambiar nada más en esa sesión.
+
+- [ ] Antes, a 360: la prueba de siempre con el medidor (EDIT mantenido). Anotar PK, X y "!".
+- [ ] EDIT → bajar hasta **CPU** → SAVE: `396 AT NEXT START`. Parar, apagar y prender.
+- [ ] La fila CPU dice `396 MHZ`. Si dice `396 FAILED`, anotarlo y volver a 360.
+- [ ] La misma prueba con el medidor: el PK debería bajar cerca de un 10 % (85 → ~77).
+- [ ] 20–30 minutos tocando, con Wi-Fi y Link andando: ningún cuelgue ni ruido raro, y la pantalla bien.
+- [ ] La batería: cuánto baja en ese rato contra la misma prueba a 360.
+- [ ] Actualizar el firmware con 396 elegido: tiene que andar igual que siempre (corre a 360).
+
 ### Ableton Link (dev36)
 
 Primera vez de Wi-Fi y Link en el aparato con esta versión de fm1-base: **probar parado, sin público**.

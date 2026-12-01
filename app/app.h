@@ -28,6 +28,8 @@ int app_expect(const char *what, int *got);
 #define APP_HOST_CMD                     /* "splash" (the boot screen), "delete N" (an own slot, as the page) */
 int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, const char *d);
 #endif
+#define APP_CPU_396                      /* Amenity+ (1 dic): the CPU at 396 MHz if the connections page's CPU row says so */
+int app_cpu_396(void);
 #define APP_WIFI_STORE                   /* Amenity+: the Wi-Fi's record in the settings record (app.c), not OBJ_WIFI */
 uint8_t *app_wifi_store(void);
 void app_wifi_store_dirty(void);

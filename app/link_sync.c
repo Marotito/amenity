@@ -202,6 +202,7 @@ static void link_frame(void)
 #else
 static int link_play(void) { return 0; }
 static int link_leads(void) { return 0; }
+static unsigned link_session_x10(void) { return 0; }
 static void link_turn_tempo(int by_x10) { (void)by_x10; }
 static void link_frame(void) {}
 #endif

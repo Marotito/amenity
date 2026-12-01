@@ -60,6 +60,11 @@ filas más (la lista se desplaza; flechitas a la derecha cuando hay filas arriba
 - **LINK**: SAVE lo prende o apaga (viene prendido; sólo hace algo con Wi-Fi). Muestra `ALONE`, `1 PEER` o `N PEERS`,
   y `PLAYS` mientras el break sigue a Link. Arriba dice **LINK** en verde en lugar de EXT.
 
+- **CPU** (dev38): SAVE elige **360** (de fábrica) o **396 MHz**, y se aplica **al próximo encendido**. 396 da ~10 %
+  más de procesador para las voces (el medidor baja). Está por encima de lo que JieLi garantiza en serie: probado en
+  un solo FM-1 por la gente de fm1-base. Si un arranque a 396 se cuelga, el siguiente vuelve solo a 360 y la fila
+  muestra `396 FAILED` en rojo. Actualizar el firmware siempre corre a 360.
+
 Cómo se toca con Link:
 
 - **Con peers** (Live con Link activado en Preferencias → Link MIDI): el tempo es el de la sesión. **PLAY** arranca el
@@ -95,7 +100,7 @@ Estos botones funcionan en las dos páginas:
 | **LFO** | Fills automáticos del break (en Amenity original estaba en SEQ). |
 | **EDIT + HOME** | Break derecho: variación y warp a cero. |
 | **OCT− / OCT+** | **Medio tiempo / doble tiempo del break** (de Amenity 2.1): el break va a la mitad o al doble desde el próximo compás (1/2X o 2X junto al tempo, ámbar mientras espera). El tempo, el clock MIDI y **Facility siguen igual**: el bajo, la armonía y la melodía no cambian de velocidad. Con **SEL**: tempo de a 0,1 BPM. |
-| **EDIT** (tocar) | **Página de conexiones** (de Amenity 2.1): dispositivos MIDI por Bluetooth, el USB como DEVICE o HOST, los destellos de la pantalla (UI), **RF** (el Bluetooth encendido o apagado), **WIFI** y **LINK** (ver §2). SELECT mueve el cursor, SAVE hace lo que dice abajo a la izquierda, EDIT vuelve. |
+| **EDIT** (tocar) | **Página de conexiones** (de Amenity 2.1): dispositivos MIDI por Bluetooth, el USB como DEVICE o HOST, los destellos de la pantalla (UI), **RF** (el Bluetooth encendido o apagado), **WIFI**, **LINK** y **CPU** (ver §2). SELECT mueve el cursor, SAVE hace lo que dice abajo a la izquierda, EDIT vuelve. |
 | **EDIT** (mantener) | Medidor de CPU (ver §8). |
 | **EDIT + GLO** | Test de CPU (ver §8). |
 | **ENV** (mantener) + tecla blanca | Slots (ver §7). |
