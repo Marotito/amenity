@@ -2,6 +2,14 @@
 
 Versiones de prueba `2.0.1-devN` de la rama `amenity-plus`. Las que pasaron por el aparato están marcadas con ✔.
 
+## dev39 (1 dic 2026) · el motor FM sin el defecto de las multiplicaciones
+- **Medidor de Marote** (todo al máximo, en el pico): B 16, T 49, F 10. Las voces son dos tercios del gasto: el
+  segundo núcleo tiene sentido (análisis en el proyecto: `amenity-fork/analisis-segundo-nucleo.md`).
+- `fm6_block` (preparación de cada bloque de 32 muestras de una voz FM): sus multiplicaciones de 64 bits pasan a
+  funciones aparte, como pide felucca-bsp (docs/CPU.md: junto a lecturas de 16 bits pueden dejar un registro con un
+  bit mal y colgar el FM-1). Venía así de antes y nunca se colgó, pero va a correr en los dos núcleos y a 396 MHz.
+  Mismo sonido al bit (el simulador compara las 8 grabaciones de prueba); el build ya no marca ninguna función.
+
 ## dev38 (1 dic 2026) · CPU a 396 MHz (opcional) y tempo de Link exacto
 - **Link en el aparato** (Marote, con Live 9.7 en la Mac por la red del FM-1): funcionó perfecto.
 - El tempo que se mostraba "se movía unas décimas": era la estimación del reloj a partir de los pulsos. Mientras Link
